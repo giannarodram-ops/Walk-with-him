@@ -1,562 +1,2708 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Walk With Him" />
-  <meta name="theme-color" content="#17142e" />
-  <title>Walk With Him</title>
+(() => {
+  'use strict';
 
-  <script>
-    (function () {
-      function showError(msg) {
-        var box = document.getElementById('error-box');
-        if (!box) {
-          box = document.createElement('div');
-          box.id = 'error-box';
-          (document.body || document.documentElement).appendChild(box);
+  // =========================================================================
+  // 1. CONSTANTS, CONFIGURATION & DOM REFERENCES
+  // =========================================================================
+  const SAVE_KEY = 'walk_with_him_save_v1';
+
+  const WALK_SPEED = 3.2;
+  const RUN_SPEED = 5.2;
+  const EDEN_RADIUS = 32;
+  const PASTURE_RADIUS = 36;
+
+  const CHAPTERS = [
+    {
+      id: 0,
+      pill: 'Garden of Eden',
+      name: 'The Beginning',
+      planetColor: 0x89d6a3
+    },
+    {
+      id: 1,
+      pill: 'I. The Good Shepherd',
+      name: 'Shepherd Pastures',
+      planetColor: 0x90d98e
+    },
+    {
+      id: 2,
+      pill: 'II. Sea of Galilee',
+      name: 'Galilee Waters',
+      planetColor: 0x6ec2e6
+    },
+    {
+      id: 3,
+      pill: 'III. Mount of Olives',
+      name: 'Olive Hills',
+      planetColor: 0xa3bd7a
+    },
+    {
+      id: 4,
+      pill: 'IV. Wilderness Arches',
+      name: 'Desert Arches',
+      planetColor: 0xe6b581
+    },
+    {
+      id: 5,
+      pill: 'V. Stone Courtyard',
+      name: 'Stone Courtyard',
+      planetColor: 0xd9cbb8
+    }
+  ];
+
+  const dom = {
+    canvas: document.getElementById('game-canvas'),
+    genesisOverlay: document.getElementById('genesis-overlay'),
+    genesisSpark: document.getElementById('genesis-spark'),
+    titleScreen: document.getElementById('title-screen'),
+    startBtn: document.getElementById('start-btn'),
+    continueBtn: document.getElementById('continue-btn'),
+    titleSettingsBtn: document.getElementById('title-settings-btn'),
+    settingsModal: document.getElementById('settings-modal'),
+    closeSettingsBtn: document.getElementById('close-settings-btn'),
+    muteToggleBtn: document.getElementById('mute-toggle-btn'),
+    volumeSlider: document.getElementById('volume-slider'),
+    resetProgressBtn: document.getElementById('reset-progress-btn'),
+    hudTop: document.getElementById('hud-top'),
+    hudChapterPill: document.getElementById('hud-chapter-pill'),
+    hudSoundBtn: document.getElementById('hud-sound-btn'),
+    actionMeter: document.getElementById('action-meter'),
+    actionMeterFill: document.getElementById('action-meter-fill'),
+    controlHint: document.getElementById('control-hint'),
+    joystickZone: document.getElementById('joystick-zone'),
+    joystickBase: document.getElementById('joystick-base'),
+    joystickKnob: document.getElementById('joystick-knob')
+  };
+
+  // =========================================================================
+  // 2. MATH & UTILITY HELPERS
+  // =========================================================================
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (t) => {
+    const c = clamp(t, 0, 1);
+    return c * c * (3 - 2 * c);
+  };
+  const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
+
+  function lerpAngle(a, b, t) {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+
+  function seededRandom(seed) {
+    let s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+  }
+
+  // =========================================================================
+  // 3. SAVE & SETTINGS ARCHITECTURE
+  // =========================================================================
+  const defaultSave = () => ({
+    chapter: 0,
+    step: 0,
+    unlockedChapter: 0,
+    hasStarted: false,
+    settings: {
+      muted: false,
+      volume: 65
+    }
+  });
+
+  let saveData = loadSave();
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      return {
+        chapter: typeof parsed.chapter === 'number' ? clamp(parsed.chapter, 0, 5) : 0,
+        step: typeof parsed.step === 'number' ? Math.max(0, parsed.step) : 0,
+        unlockedChapter: typeof parsed.unlockedChapter === 'number' ? clamp(parsed.unlockedChapter, 0, 5) : 0,
+        hasStarted: !!parsed.hasStarted,
+        settings: {
+          muted: !!(parsed.settings && parsed.settings.muted),
+          volume: parsed.settings && typeof parsed.settings.volume === 'number'
+            ? clamp(parsed.settings.volume, 0, 100)
+            : 65
         }
-        box.style.display = 'block';
-        box.textContent += (box.textContent ? '\n' : '') + msg;
-      }
-      window.onerror = function (msg, src, line, col) {
-        showError('Error: ' + msg + ' (Line ' + line + ':' + col + ')');
-        return false;
       };
-      window.addEventListener('unhandledrejection', function (e) {
-        showError('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+    } catch (_) {
+      return defaultSave();
+    }
+  }
+
+  function writeSave() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+    } catch (_) {}
+  }
+
+  function refreshSettingsUI() {
+    const { muted, volume } = saveData.settings;
+    dom.muteToggleBtn.textContent = muted ? 'MUTED' : 'ON';
+    dom.muteToggleBtn.classList.toggle('muted', muted);
+    dom.volumeSlider.value = String(volume);
+    dom.continueBtn.style.display = saveData.hasStarted ? 'inline-block' : 'none';
+  }
+
+  // =========================================================================
+  // 4. WEB AUDIO ENGINE (BIG BANG HARMONICS, AMBIENT MUSIC, WATER STEPS)
+  // =========================================================================
+  const AudioEngine = (() => {
+    let ctx = null;
+    let masterGain = null;
+    let ambientGain = null;
+    let sfxGain = null;
+    let noiseBuffer = null;
+    let musicStarted = false;
+    let bigBangPlayed = false;
+    let padTimer = null;
+    let chordIndex = 0;
+    let unlockBound = false;
+
+    const CHORDS = [
+      [261.63, 329.63, 392.00, 493.88], // Cmaj7
+      [220.00, 261.63, 329.63, 392.00], // Am7
+      [174.61, 220.00, 261.63, 329.63], // Fmaj7
+      [196.00, 246.94, 293.66, 392.00]  // G6
+    ];
+
+    function ensureContext() {
+      if (ctx) return ctx;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
+      masterGain = ctx.createGain();
+      ambientGain = ctx.createGain();
+      sfxGain = ctx.createGain();
+
+      ambientGain.gain.value = 0.48;
+      sfxGain.gain.value = 0.72;
+
+      ambientGain.connect(masterGain);
+      sfxGain.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      // Reusable 1.2s white noise buffer for water splash & breeze
+      const sr = ctx.sampleRate;
+      noiseBuffer = ctx.createBuffer(1, Math.floor(sr * 1.2), sr);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      applyVolume();
+      return ctx;
+    }
+
+    function applyVolume() {
+      if (!ctx || !masterGain) return;
+      const vol = saveData.settings.muted ? 0 : (saveData.settings.volume / 100) * 0.75;
+      masterGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.06);
+    }
+
+    function bindSilentUnlock() {
+      if (unlockBound) return;
+      unlockBound = true;
+      const unlock = () => {
+        const c = ensureContext();
+        if (!c) return;
+        if (c.state === 'suspended') {
+          c.resume().then(() => {
+            if (!bigBangPlayed) playBigBangSpark(true);
+            if (!musicStarted) startAmbientLoop();
+          }).catch(() => {});
+        } else {
+          if (!bigBangPlayed) playBigBangSpark(true);
+          if (!musicStarted) startAmbientLoop();
+        }
+        window.removeEventListener('touchstart', unlock, true);
+        window.removeEventListener('pointerdown', unlock, true);
+        window.removeEventListener('mousedown', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+      };
+      window.addEventListener('touchstart', unlock, true);
+      window.addEventListener('pointerdown', unlock, true);
+      window.addEventListener('mousedown', unlock, true);
+      window.addEventListener('keydown', unlock, true);
+    }
+
+    function playBigBangSpark(softFallback = false) {
+      const c = ensureContext();
+      if (!c || c.state !== 'running') {
+        bindSilentUnlock();
+        return;
+      }
+      if (bigBangPlayed) return;
+      bigBangPlayed = true;
+
+      const now = c.currentTime;
+      const scale = softFallback ? 0.45 : 1.0;
+
+      // Deep warm genesis swell
+      const subOsc = c.createOscillator();
+      const subGain = c.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(65.41, now);
+      subOsc.frequency.exponentialRampToValueAtTime(130.81, now + 1.8);
+      subGain.gain.setValueAtTime(0.0001, now);
+      subGain.gain.linearRampToValueAtTime(0.24 * scale, now + 0.18);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+      subOsc.connect(subGain);
+      subGain.connect(ambientGain);
+      subOsc.start(now);
+      subOsc.stop(now + 4.3);
+
+      // Radiant harmonic bloom harmonics
+      const freqs = [261.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+      freqs.forEach((f, idx) => {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now + idx * 0.07);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.07);
+        g.gain.linearRampToValueAtTime((0.085 - idx * 0.008) * scale, now + idx * 0.07 + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 4.6 + idx * 0.2);
+        osc.connect(g);
+        g.connect(ambientGain);
+        osc.start(now + idx * 0.07);
+        osc.stop(now + 5.0 + idx * 0.2);
       });
-    })();
-  </script>
-
-  <link
-    rel="apple-touch-icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2317142e'/%3E%3Cstop offset='1' stop-color='%23433563'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 128 V76 M90 92 L72 76 M90 88 L108 72' stroke='%237d533d' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='90' cy='58' r='26' fill='%23ffd166'/%3E%3Ccircle cx='68' cy='68' r='20' fill='%23ff9e74'/%3E%3Ccircle cx='112' cy='68' r='20' fill='%23ff85a1'/%3E%3Cellipse cx='90' cy='132' rx='44' ry='14' fill='%237ec89b'/%3E%3C/svg%3E"
-  />
-  <link
-    rel="manifest"
-    href='data:application/manifest+json,{"name":"Walk%20With%20Him","short_name":"Walk%20With%20Him","start_url":".","display":"standalone","orientation":"any","background_color":"#17142e","theme_color":"#17142e","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2742%27 fill=%27%2317142e%27/%3E%3Ccircle cx=%2796%27 cy=%2772%27 r=%2736%27 fill=%27%23ffd166%27/%3E%3Crect x=%2788%27 y=%2794%27 width=%2716%27 height=%2752%27 rx=%278%27 fill=%27%237d533d%27/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'
-  />
-
-  <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
     }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #17142e;
-      touch-action: none;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    function playPadChord() {
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const chord = CHORDS[chordIndex % CHORDS.length];
+      chordIndex++;
+
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq * (i === 0 ? 0.5 : 1), now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(880, now);
+
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(i === 0 ? 0.07 : 0.036, now + 1.9);
+        g.gain.linearRampToValueAtTime(0.0001, now + 6.4);
+
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(ambientGain);
+
+        osc.start(now);
+        osc.stop(now + 6.6);
+      });
+
+      // Gentle sparse harp shimmer
+      const harpNote = chord[Math.floor(Math.random() * chord.length)] * 2;
+      const delay = 1.4 + Math.random() * 1.8;
+      const hOsc = ctx.createOscillator();
+      const hGain = ctx.createGain();
+      hOsc.type = 'sine';
+      hOsc.frequency.setValueAtTime(harpNote, now + delay);
+      hGain.gain.setValueAtTime(0.0001, now + delay);
+      hGain.gain.linearRampToValueAtTime(0.03, now + delay + 0.04);
+      hGain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 2.4);
+      hOsc.connect(hGain);
+      hGain.connect(ambientGain);
+      hOsc.start(now + delay);
+      hOsc.stop(now + delay + 2.5);
     }
 
-    #error-box {
-      display: none;
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: 12px;
-      right: 12px;
-      z-index: 99999;
-      padding: 9px 12px;
-      border-radius: 12px;
-      background: rgba(155, 28, 42, 0.94);
-      color: #ffffff;
-      font-family: ui-monospace, Menlo, monospace;
-      font-size: 11px;
-      line-height: 1.35;
-      white-space: pre-wrap;
-      word-break: break-word;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    function startAmbientLoop() {
+      const c = ensureContext();
+      if (!c) return;
+      if (c.state !== 'running') {
+        bindSilentUnlock();
+        return;
+      }
+      if (musicStarted) return;
+      musicStarted = true;
+      playPadChord();
+      padTimer = setInterval(playPadChord, 5400);
     }
 
-    #game-canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      touch-action: none;
+    function startFromBigBang() {
+      const c = ensureContext();
+      if (!c) return;
+      bindSilentUnlock();
+      if (c.state === 'suspended') {
+        c.resume().then(() => {
+          playBigBangSpark(false);
+          startAmbientLoop();
+        }).catch(() => {
+          // Safari blocked autoplay; silent unlock listener will trigger on first touch
+        });
+      } else {
+        playBigBangSpark(false);
+        startAmbientLoop();
+      }
     }
 
-    /* Black Genesis Launch Overlay & Glowing Spark */
-    #genesis-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: #040407;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.95s ease;
+    function unlockNow() {
+      const c = ensureContext();
+      if (!c) return;
+      if (c.state === 'suspended') {
+        c.resume().then(() => {
+          if (!bigBangPlayed) playBigBangSpark(true);
+          if (!musicStarted) startAmbientLoop();
+        }).catch(() => {});
+      } else {
+        if (!musicStarted) startAmbientLoop();
+      }
     }
 
-    #genesis-overlay.active {
-      opacity: 1;
-      pointer-events: auto;
+    // Soft, crisp water footstep splash (filtered noise + delicate droplet scatter)
+    function playWaterFootstep() {
+      if (!ctx || ctx.state !== 'running' || !noiseBuffer) return;
+      const now = ctx.currentTime;
+
+      // 1. Short low-volume filtered noise splash body
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1150 + Math.random() * 450, now);
+      bp.Q.setValueAtTime(1.6, now);
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(520, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.085, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+
+      src.connect(bp);
+      bp.connect(hp);
+      hp.connect(g);
+      g.connect(sfxGain);
+      src.start(now, Math.random() * 0.4, 0.16);
+
+      // 2. Tiny high-frequency droplet scatter (crisp micro-sparkles, no cartoon bloop)
+      const count = 3;
+      for (let i = 0; i < count; i++) {
+        const t = now + 0.02 + i * 0.028 + Math.random() * 0.02;
+        const dSrc = ctx.createBufferSource();
+        dSrc.buffer = noiseBuffer;
+        const dFilter = ctx.createBiquadFilter();
+        dFilter.type = 'bandpass';
+        dFilter.frequency.setValueAtTime(2800 + Math.random() * 1900, t);
+        dFilter.Q.setValueAtTime(6.0, t);
+
+        const dGain = ctx.createGain();
+        dGain.gain.setValueAtTime(0.0001, t);
+        dGain.gain.linearRampToValueAtTime(0.028, t + 0.004);
+        dGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+
+        dSrc.connect(dFilter);
+        dFilter.connect(dGain);
+        dGain.connect(sfxGain);
+        dSrc.start(t, Math.random() * 0.5, 0.05);
+      }
     }
 
-    #genesis-spark {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: radial-gradient(circle, #ffffff 0%, #ffd166 34%, #ff85a1 64%, rgba(56, 207, 255, 0) 80%);
-      box-shadow: 0 0 36px 14px rgba(255, 232, 175, 0.65), 0 0 84px 28px rgba(255, 198, 130, 0.35);
-      transform: scale(1);
-      transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
+    function playGrassFootstep() {
+      if (!ctx || ctx.state !== 'running' || !noiseBuffer) return;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(680 + Math.random() * 200, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.022, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(sfxGain);
+      src.start(now, Math.random() * 0.5, 0.09);
     }
 
-    #genesis-spark.burst {
-      transform: scale(46);
-      opacity: 0;
+    function playChime(pitch = 1.0, volume = 0.09) {
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25 * pitch, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(volume, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+      osc.connect(g);
+      g.connect(sfxGain);
+      osc.start(now);
+      osc.stop(now + 1.5);
     }
 
-    /* Title Screen Overlay (Initially opacity: 0 until Big Bang finishes) */
-    #title-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.8s ease;
+    function playMilestoneChord() {
+      if (!ctx || ctx.state !== 'running') return;
+      [1, 1.25, 1.5, 2.0].forEach((m, idx) => {
+        setTimeout(() => playChime(m, 0.075), idx * 90);
+      });
     }
 
-    #title-screen.visible {
-      opacity: 1;
+    return {
+      startFromBigBang,
+      unlockNow,
+      applyVolume,
+      playWaterFootstep,
+      playGrassFootstep,
+      playChime,
+      playMilestoneChord
+    };
+  })();
+
+  // =========================================================================
+  // 5. THREE.JS SCENE, RENDERER & LIGHTING SETUP
+  // =========================================================================
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x131026);
+  scene.fog = new THREE.FogExp2(0x17142e, 0.0042);
+
+  const camera = new THREE.PerspectiveCamera(
+    50,
+    window.innerWidth / window.innerHeight,
+    0.2,
+    420
+  );
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas: dom.canvas,
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const hemiLight = new THREE.HemisphereLight(0xffeedd, 0x3b3556, 0.85);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.15);
+  dirLight.position.set(24, 38, 18);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.near = 4;
+  dirLight.shadow.camera.far = 110;
+  const d = 38;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+
+  const treeGlowLight = new THREE.PointLight(0xffd98a, 1.3, 28);
+  treeGlowLight.position.set(-7, 4.5, -2);
+  scene.add(treeGlowLight);
+
+  // =========================================================================
+  // 6. TERRAIN HEIGHT & RIVER MATH
+  // =========================================================================
+  let currentChapter = 0;
+
+  function getEdenRiverCenterX(z) {
+    return 3.5 + Math.sin(z * 0.13) * 5.2 + Math.cos(z * 0.06) * 1.4;
+  }
+
+  function getEdenRiverDist(x, z) {
+    const cx = getEdenRiverCenterX(z);
+    return Math.abs(x - cx);
+  }
+
+  function getEdenHeight(x, z) {
+    const r = Math.hypot(x, z);
+    // Gentle rolling hills across the 32-unit island
+    let h = Math.sin(x * 0.09) * Math.cos(z * 0.09) * 0.75 +
+            Math.sin((x + z) * 0.16) * 0.25;
+
+    // Soft rim drop-off near edge
+    const edgeT = smoothstep((r - (EDEN_RADIUS - 4.5)) / 4.5);
+    h -= edgeT * 1.9;
+
+    // Gentle sacred mound under the Tree of Life (-8, -2)
+    const tolDist = Math.hypot(x + 8, z + 2);
+    if (tolDist < 7) {
+      h += (1 - smoothstep(tolDist / 7)) * 0.75;
     }
 
-    #title-anchor {
-      position: absolute;
-      left: 50%;
-      top: 46%;
-      transform: translate(-50%, -24%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      width: min(92vw, 440px);
-      pointer-events: none;
+    // Gentle hill under the Tree of Knowledge (19, 2)
+    const tokDist = Math.hypot(x - 19, z - 2);
+    if (tokDist < 7) {
+      h += (1 - smoothstep(tokDist / 7)) * 0.9;
     }
 
-    #title-screen.visible #title-anchor {
-      pointer-events: auto;
+    // Shallow turquoise river channel
+    const riverDist = getEdenRiverDist(x, z);
+    const riverHalfWidth = 2.6;
+    if (riverDist < riverHalfWidth + 1.2 && r < EDEN_RADIUS - 2.2) {
+      const t = 1 - smoothstep((riverDist - 1.2) / (riverHalfWidth));
+      h = lerp(h, -0.34, t);
     }
 
-    #game-title {
-      margin: 0 0 20px 0;
-      color: #ffffff;
-      font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
-      font-weight: 600;
-      font-size: clamp(28px, 7.2vw, 44px);
-      letter-spacing: 0.16em;
-      line-height: 1.15;
-      text-transform: uppercase;
-      text-shadow: 0 2px 12px rgba(24, 16, 28, 0.78), 0 4px 26px rgba(24, 16, 28, 0.58);
-      white-space: nowrap;
-      pointer-events: none;
+    return h;
+  }
+
+  function getPastureStreamCenterX(z) {
+    return -4.5 + Math.sin(z * 0.11 + 0.6) * 5.5;
+  }
+
+  function getPastureStreamDist(x, z) {
+    return Math.abs(x - getPastureStreamCenterX(z));
+  }
+
+  function getPastureHeight(x, z) {
+    const r = Math.hypot(x, z);
+    let h = Math.sin(x * 0.08 + 0.4) * Math.cos(z * 0.07) * 1.45 +
+            Math.sin(x * 0.18 - z * 0.12) * 0.35;
+
+    // Gentle overlook hill on the eastern side (14, -12)
+    const hillDist = Math.hypot(x - 14, z + 12);
+    if (hillDist < 12) {
+      h += (1 - smoothstep(hillDist / 12)) * 2.1;
     }
 
-    .title-btn-primary,
-    .title-btn-continue,
-    .title-btn-secondary {
-      appearance: none;
-      -webkit-appearance: none;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: transform 0.14s ease;
+    // Flatter starting glade near (-14, 12)
+    const startDist = Math.hypot(x + 14, z - 12);
+    if (startDist < 7) {
+      h = lerp(h, 0.3, (1 - smoothstep(startDist / 7)) * 0.65);
     }
 
-    .title-btn-primary:active,
-    .title-btn-continue:active,
-    .title-btn-secondary:active {
-      transform: scale(0.96);
+    // Stream depression
+    const sDist = getPastureStreamDist(x, z);
+    if (sDist < 3.4 && r < PASTURE_RADIUS - 2) {
+      const t = 1 - smoothstep((sDist - 1.0) / 2.4);
+      h = lerp(h, -0.32, t);
     }
 
-    .title-btn-primary {
-      border: 1.5px solid rgba(255, 255, 255, 0.9);
-      background: linear-gradient(180deg, rgba(255, 248, 236, 0.95), rgba(248, 224, 188, 0.92));
-      color: #4f372a;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      padding: 12px 36px;
-      min-width: 190px;
-      box-shadow: 0 8px 24px rgba(18, 12, 24, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    // Soft outer border ridge/slope
+    const edgeT = smoothstep((r - (PASTURE_RADIUS - 5)) / 5);
+    h += edgeT * 1.6;
+    return h;
+  }
+
+  function getTerrainHeight(x, z) {
+    return currentChapter === 0 ? getEdenHeight(x, z) : getPastureHeight(x, z);
+  }
+
+  function isInWater(x, z) {
+    if (currentChapter === 0) {
+      return Math.hypot(x, z) < EDEN_RADIUS - 2.4 && getEdenRiverDist(x, z) < 2.2;
+    }
+    return Math.hypot(x, z) < PASTURE_RADIUS - 2.4 && getPastureStreamDist(x, z) < 2.0;
+  }
+
+  // =========================================================================
+  // 7. ARTICULATED CHARACTER SYSTEM (SHOULDERS, ELBOWS, HIPS, KNEES)
+  // =========================================================================
+  function createArticulatedCharacter(opts) {
+    const {
+      skinColor = 0xe8ba96,
+      tunicColor = 0xf4ead8,
+      mantleColor = null,
+      pantsColor = null,
+      hairColor = 0x5c3d2e,
+      hairStyle = 'short', // 'short', 'long', 'wavy'
+      hasBeard = false,
+      heightScale = 1.0
+    } = opts;
+
+    const matSkin = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.72 });
+    const matTunic = new THREE.MeshStandardMaterial({ color: tunicColor, roughness: 0.8 });
+    const matPants = new THREE.MeshStandardMaterial({
+      color: pantsColor || tunicColor,
+      roughness: 0.85
+    });
+    const matHair = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 });
+    const matSandal = new THREE.MeshStandardMaterial({ color: 0x7c5438, roughness: 0.9 });
+    const matEye = new THREE.MeshBasicMaterial({ color: 0x2c221e });
+
+    const root = new THREE.Group();
+    root.scale.setScalar(heightScale);
+
+    // Pelvis / Hips pivot (y = 0.82 above ground)
+    const pelvis = new THREE.Group();
+    pelvis.position.set(0, 0.82, 0);
+    root.add(pelvis);
+
+    const pelvisMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.18, 0.16, 10),
+      matPants
+    );
+    pelvisMesh.castShadow = true;
+    pelvis.add(pelvisMesh);
+
+    // Optional flowing robe lower skirt (for Jesus / tunic characters)
+    let robeSkirt = null;
+    if (mantleColor !== null || pantsColor === null) {
+      robeSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.25, 0.56, 12, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: tunicColor,
+          roughness: 0.84,
+          side: THREE.DoubleSide
+        })
+      );
+      robeSkirt.position.set(0, -0.24, 0);
+      robeSkirt.castShadow = true;
+      pelvis.add(robeSkirt);
     }
 
-    .title-btn-continue {
-      margin-top: 10px;
-      border: 1.5px solid rgba(255, 244, 220, 0.88);
-      background: linear-gradient(180deg, rgba(255, 232, 186, 0.94), rgba(240, 198, 138, 0.9));
-      color: #462e20;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      padding: 11px 32px;
-      min-width: 190px;
-      box-shadow: 0 6px 20px rgba(18, 12, 24, 0.3);
+    // Torso pivot
+    const torso = new THREE.Group();
+    torso.position.set(0, 0.08, 0);
+    pelvis.add(torso);
+
+    const chestMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.16, 0.48, 12),
+      matTunic
+    );
+    chestMesh.position.set(0, 0.24, 0);
+    chestMesh.castShadow = true;
+    torso.add(chestMesh);
+
+    // Warm draped mantle for Jesus
+    if (mantleColor !== null) {
+      const matMantle = new THREE.MeshStandardMaterial({ color: mantleColor, roughness: 0.82 });
+      const sash = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.205, 0.185, 0.46, 12),
+        matMantle
+      );
+      sash.position.set(-0.02, 0.24, 0.01);
+      sash.rotation.z = 0.22;
+      sash.scale.set(1.04, 0.96, 0.95);
+      sash.castShadow = true;
+      torso.add(sash);
+
+      const shoulderDrape = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 10, 8),
+        matMantle
+      );
+      shoulderDrape.position.set(-0.17, 0.44, 0);
+      shoulderDrape.scale.set(1.1, 0.75, 1.15);
+      torso.add(shoulderDrape);
     }
 
-    .title-btn-secondary {
-      margin-top: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.65);
-      background: rgba(34, 26, 46, 0.56);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: rgba(255, 252, 247, 0.96);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      padding: 8px 18px;
-      box-shadow: 0 4px 14px rgba(18, 12, 24, 0.3);
+    // Neck & Head
+    const neck = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8),
+      matSkin
+    );
+    neck.position.set(0, 0.51, 0);
+    torso.add(neck);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.66, 0);
+    torso.add(headGroup);
+
+    const headMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.165, 14, 12),
+      matSkin
+    );
+    headMesh.scale.set(0.95, 1.06, 0.98);
+    headMesh.castShadow = true;
+    headGroup.add(headMesh);
+
+    // Calm, soft eyes
+    [-0.055, 0.055].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), matEye);
+      eye.position.set(ex, 0.015, 0.15);
+      headGroup.add(eye);
+    });
+
+    // Hair
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.174, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      matHair
+    );
+    hairCap.position.set(0, 0.02, -0.015);
+    hairCap.rotation.x = -0.25;
+    headGroup.add(hairCap);
+
+    if (hairStyle === 'long') {
+      const backHair = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.18, 0.34, 10),
+        matHair
+      );
+      backHair.position.set(0, -0.14, -0.06);
+      headGroup.add(backHair);
+    } else if (hairStyle === 'wavy') {
+      [-0.125, 0.125].forEach((sx) => {
+        const sideWave = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.065, 0.24, 8),
+          matHair
+        );
+        sideWave.position.set(sx, -0.09, -0.02);
+        headGroup.add(sideWave);
+      });
+      const backWave = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.15, 0.26, 10),
+        matHair
+      );
+      backWave.position.set(0, -0.1, -0.07);
+      headGroup.add(backWave);
     }
 
-    /* Settings / Sound Panel */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(16, 14, 26, 0.5);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-      padding: 20px;
+    if (hasBeard) {
+      const beard = new THREE.Mesh(
+        new THREE.SphereGeometry(0.132, 12, 10, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58),
+        matHair
+      );
+      beard.position.set(0, -0.035, 0.032);
+      beard.scale.set(0.96, 1.12, 0.88);
+      headGroup.add(beard);
     }
 
-    .modal-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
+    // Helper for articulated arm: shoulder -> upperArm -> elbow -> forearm -> hand
+    function makeArm(sideSign) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(sideSign * 0.23, 0.44, 0);
+      torso.add(shoulder);
+
+      const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), matTunic);
+      shoulder.add(shoulderCap);
+
+      const upperArm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.044, 0.26, 8),
+        matTunic
+      );
+      upperArm.position.set(0, -0.13, 0);
+      upperArm.castShadow = true;
+      shoulder.add(upperArm);
+
+      const elbow = new THREE.Group();
+      elbow.position.set(0, -0.26, 0);
+      shoulder.add(elbow);
+
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.043, 8, 8), matSkin);
+      elbow.add(elbowCap);
+
+      const forearm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.042, 0.035, 0.24, 8),
+        matSkin
+      );
+      forearm.position.set(0, -0.12, 0);
+      forearm.castShadow = true;
+      elbow.add(forearm);
+
+      const hand = new THREE.Group();
+      hand.position.set(0, -0.24, 0);
+      elbow.add(hand);
+
+      const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), matSkin);
+      handMesh.scale.set(0.9, 1.1, 0.8);
+      hand.add(handMesh);
+
+      return { shoulder, elbow, hand };
     }
 
-    .modal-card {
-      width: min(90vw, 340px);
-      border-radius: 24px;
-      padding: 22px 22px 20px;
-      background: rgba(255, 251, 245, 0.95);
-      border: 1px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 20px 50px rgba(16, 12, 26, 0.38);
-      color: #463730;
+    // Helper for articulated leg: hip -> thigh -> knee -> shin -> foot
+    function makeLeg(sideSign) {
+      const hip = new THREE.Group();
+      hip.position.set(sideSign * 0.095, -0.04, 0);
+      pelvis.add(hip);
+
+      const thigh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.062, 0.052, 0.38, 8),
+        matPants
+      );
+      thigh.position.set(0, -0.19, 0);
+      thigh.castShadow = true;
+      hip.add(thigh);
+
+      const knee = new THREE.Group();
+      knee.position.set(0, -0.38, 0);
+      hip.add(knee);
+
+      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), matSkin);
+      knee.add(kneeCap);
+
+      const shin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.04, 0.37, 8),
+        matSkin
+      );
+      shin.position.set(0, -0.185, 0);
+      shin.castShadow = true;
+      knee.add(shin);
+
+      const foot = new THREE.Group();
+      foot.position.set(0, -0.37, 0);
+      knee.add(foot);
+
+      const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.16), matSandal);
+      footMesh.position.set(0, -0.015, 0.04);
+      footMesh.castShadow = true;
+      foot.add(footMesh);
+
+      return { hip, knee, foot };
     }
 
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
+    const leftArm = makeArm(1);
+    const rightArm = makeArm(-1);
+    const leftLeg = makeLeg(1);
+    const rightLeg = makeLeg(-1);
+
+    return {
+      root,
+      pelvis,
+      torso,
+      headGroup,
+      robeSkirt,
+      leftArm,
+      rightArm,
+      leftLeg,
+      rightLeg,
+      stridePhase: 0,
+      lastStepIndex: 0,
+      speed: 0,
+      sitting: false,
+      holdingHandsSide: 0 // 0 = none, 1 = left hand reaches, -1 = right hand reaches
+    };
+  }
+
+  function animateCharacter(char, dt, time, mode, opts = {}) {
+    const speed = char.speed || 0;
+    const isMoving = speed > 0.25 && mode !== 'sit';
+    const isRunning = speed > 4.1;
+
+    let targetPelvisY = 0.82;
+    let torsoTiltX = 0;
+    let lHipX = 0, rHipX = 0, lKneeX = 0.05, rKneeX = 0.05;
+    let lShX = 0, rShX = 0, lShZ = 0.08, rShZ = -0.08;
+    let lElbX = -0.18, rElbX = -0.18;
+
+    if (mode === 'sit') {
+      targetPelvisY = 0.43;
+      torsoTiltX = 0.1;
+      lHipX = -1.35;
+      rHipX = -1.35;
+      lKneeX = 1.38;
+      rKneeX = 1.38;
+      lShX = -0.35;
+      rShX = -0.35;
+      lElbX = -0.65;
+      rElbX = -0.65;
+    } else if (isMoving) {
+      const rate = isRunning ? 8.2 : 5.4;
+      char.stridePhase += dt * rate;
+      const s = Math.sin(char.stridePhase);
+      const c = Math.cos(char.stridePhase);
+      const amp = isRunning ? 0.62 : 0.42;
+
+      targetPelvisY = 0.82 + Math.abs(c) * (isRunning ? 0.05 : 0.025);
+      torsoTiltX = isRunning ? 0.12 : 0.04;
+
+      // Legs: positive rotation.x bends backward, negative swings forward
+      lHipX = -s * amp;
+      rHipX = s * amp;
+      lKneeX = Math.max(0.06, (s > 0 ? s : -s * 0.45) * (isRunning ? 0.95 : 0.65));
+      rKneeX = Math.max(0.06, (s < 0 ? -s : s * 0.45) * (isRunning ? 0.95 : 0.65));
+
+      // Arms swing opposite legs with natural elbow bend
+      lShX = s * amp * 0.72;
+      rShX = -s * amp * 0.72;
+      lElbX = isRunning ? -0.88 : -0.35 - Math.max(0, -s) * 0.25;
+      rElbX = isRunning ? -0.88 : -0.35 - Math.max(0, s) * 0.25;
+
+      // Footstep trigger on stride half-cycle
+      const stepIdx = Math.floor(char.stridePhase / Math.PI);
+      if (stepIdx !== char.lastStepIndex) {
+        char.lastStepIndex = stepIdx;
+        if (opts.onFootstep) {
+          const footSide = stepIdx % 2 === 0 ? 0.1 : -0.1;
+          opts.onFootstep(footSide);
+        }
+      }
+    } else {
+      // Peaceful breathing idle
+      const breath = Math.sin(time * 1.7 + (opts.phaseOffset || 0));
+      targetPelvisY = 0.82 + breath * 0.008;
+      torsoTiltX = breath * 0.015;
+      lElbX = -0.18 + breath * 0.03;
+      rElbX = -0.18 + breath * 0.03;
     }
 
-    .modal-title {
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 18px;
-      font-weight: 600;
+    // Hand-holding / reaching override with natural elbow + shoulder bend
+    if (mode === 'holdHands' || char.holdingHandsSide !== 0) {
+      const side = char.holdingHandsSide || 1;
+      if (side > 0) {
+        lShX = -0.68;
+        lShZ = -0.22;
+        lElbX = -0.48;
+      } else {
+        rShX = -0.68;
+        rShZ = 0.22;
+        rElbX = -0.48;
+      }
+    } else if (mode === 'claspBoth') {
+      lShX = -0.78;
+      rShX = -0.78;
+      lShZ = -0.18;
+      rShZ = 0.18;
+      lElbX = -0.52;
+      rElbX = -0.52;
     }
 
-    .close-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(90, 70, 60, 0.1);
-      color: #463730;
-      font-size: 18px;
-      font-weight: 600;
-      cursor: pointer;
+    const k = 1 - Math.exp(-10 * dt);
+    char.pelvis.position.y = lerp(char.pelvis.position.y, targetPelvisY, k);
+    char.torso.rotation.x = lerp(char.torso.rotation.x, torsoTiltX, k);
+
+    char.leftLeg.hip.rotation.x = lerp(char.leftLeg.hip.rotation.x, lHipX, k);
+    char.rightLeg.hip.rotation.x = lerp(char.rightLeg.hip.rotation.x, rHipX, k);
+    char.leftLeg.knee.rotation.x = lerp(char.leftLeg.knee.rotation.x, lKneeX, k);
+    char.rightLeg.knee.rotation.x = lerp(char.rightLeg.knee.rotation.x, rKneeX, k);
+
+    char.leftArm.shoulder.rotation.x = lerp(char.leftArm.shoulder.rotation.x, lShX, k);
+    char.rightArm.shoulder.rotation.x = lerp(char.rightArm.shoulder.rotation.x, rShX, k);
+    char.leftArm.shoulder.rotation.z = lerp(char.leftArm.shoulder.rotation.z, lShZ, k);
+    char.rightArm.shoulder.rotation.z = lerp(char.rightArm.shoulder.rotation.z, rShZ, k);
+    char.leftArm.elbow.rotation.x = lerp(char.leftArm.elbow.rotation.x, lElbX, k);
+    char.rightArm.elbow.rotation.x = lerp(char.rightArm.elbow.rotation.x, rElbX, k);
+
+    if (char.robeSkirt) {
+      char.robeSkirt.rotation.x = mode === 'sit' ? -0.95 : lerp(char.robeSkirt.rotation.x, 0, k);
+    }
+  }
+
+  // =========================================================================
+  // 8. COSMIC SKY MAP OF 5 THEMED PLANETOIDS & DAYTIME SKY
+  // =========================================================================
+  const spaceGroup = new THREE.Group();
+  scene.add(spaceGroup);
+
+  const daytimeSkyGroup = new THREE.Group();
+  daytimeSkyGroup.visible = false;
+  scene.add(daytimeSkyGroup);
+
+  const planetoids = []; // indices 0..4 represent Chapters 1..5
+
+  function registerPlanetMaterial(mat, targetHex, emissiveHex = 0x000000) {
+    const c = new THREE.Color(targetHex);
+    const lum = c.r * 0.299 + c.g * 0.587 + c.b * 0.114;
+    const gray = new THREE.Color(lum, lum, lum).lerp(new THREE.Color(0x7c8292), 0.42);
+    mat.userData.lockedColor = gray;
+    mat.userData.targetColor = c;
+    mat.userData.targetEmissive = new THREE.Color(emissiveHex);
+    mat.color.copy(gray);
+    if (mat.emissive) mat.emissive.setHex(0x000000);
+    return mat;
+  }
+
+  function buildPlanetoidLandmark(chapterIndex, group, mats) {
+    const addMesh = (geo, hex, pos, rot = [0, 0, 0], scale = [1, 1, 1], emissive = 0) => {
+      const mat = registerPlanetMaterial(
+        new THREE.MeshStandardMaterial({ roughness: 0.78, flatShading: true }),
+        hex,
+        emissive
+      );
+      mats.push(mat);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.rotation.set(rot[0], rot[1], rot[2]);
+      m.scale.set(scale[0], scale[1], scale[2]);
+      group.add(m);
+      return m;
+    };
+
+    const R = 5.4;
+    // Base planetoid sphere
+    const baseColors = [0x82cf86, 0x67b8de, 0x99b374, 0xdfb27c, 0xcbc0af];
+    addMesh(new THREE.IcosahedronGeometry(R, 2), baseColors[chapterIndex], [0, 0, 0]);
+
+    if (chapterIndex === 0) {
+      // Chapter 1: Shepherd's Pasture (rolling hills, tiny sheep, wooden shelter)
+      addMesh(new THREE.SphereGeometry(2.6, 10, 8), 0x9de397, [-1.6, R - 1.2, 0.8], [0, 0, 0], [1.3, 0.7, 1.1]);
+      addMesh(new THREE.SphereGeometry(2.2, 10, 8), 0x7bc77f, [1.8, R - 1.3, -0.6], [0, 0, 0], [1.2, 0.65, 1.2]);
+      // Miniature wooden shepherd hut
+      addMesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), 0xb8865c, [-1.5, R + 0.5, 0.6]);
+      addMesh(new THREE.ConeGeometry(0.95, 0.8, 4), 0xd8a46c, [-1.5, R + 1.25, 0.6], [0, Math.PI / 4, 0]);
+      // Miniature grazing sheep
+      [[1.3, R + 0.35, 0.7], [2.1, R + 0.3, -0.2], [0.5, R + 0.45, 1.5]].forEach((p) => {
+        addMesh(new THREE.SphereGeometry(0.38, 8, 8), 0xfffaf0, p, [0, 0, 0], [1.25, 0.95, 0.95]);
+        addMesh(new THREE.SphereGeometry(0.16, 6, 6), 0x453d38, [p[0] + 0.35, p[1] + 0.05, p[2]]);
+      });
+      // Pasture tree
+      addMesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), 0x7c573c, [0.3, R + 0.4, -1.6]);
+      addMesh(new THREE.IcosahedronGeometry(0.85, 1), 0x6dbb72, [0.3, R + 1.2, -1.6]);
+    } else if (chapterIndex === 1) {
+      // Chapter 2: Sea of Galilee (waves + wooden boat with sail + rocky shore)
+      addMesh(new THREE.CylinderGeometry(3.8, 3.8, 0.5, 16), 0x48a8d8, [0, R - 0.1, 0]);
+      addMesh(new THREE.DodecahedronGeometry(1.6, 0), 0xc4b092, [-2.4, R + 0.2, -1.1], [0, 0, 0], [1.2, 0.7, 1.0]);
+      // Wooden boat
+      addMesh(new THREE.BoxGeometry(1.8, 0.45, 0.85), 0x9c653e, [0.6, R + 0.35, 0.5], [0, 0.3, 0]);
+      addMesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8, 6), 0x784a2a, [0.6, R + 1.25, 0.5]);
+      addMesh(new THREE.ConeGeometry(0.75, 1.4, 3), 0xfff3de, [0.6, R + 1.35, 0.5], [0, 0.3, 0], [0.2, 1, 1]);
+    } else if (chapterIndex === 2) {
+      // Chapter 3: Mount of Olives (olive hills + gnarled olive trees + stone wall)
+      addMesh(new THREE.SphereGeometry(2.8, 10, 8), 0x8ea96d, [0, R - 1.1, 0], [0, 0, 0], [1.4, 0.7, 1.2]);
+      [[-1.3, 0.9], [1.2, -0.7], [0.2, 1.4]].forEach(([tx, tz]) => {
+        addMesh(new THREE.CylinderGeometry(0.15, 0.24, 1.2, 6), 0x6b4e38, [tx, R + 0.5, tz], [0.1, 0, 0.1]);
+        addMesh(new THREE.DodecahedronGeometry(0.95, 1), 0x7d9e64, [tx, R + 1.3, tz], [0, 0, 0], [1.2, 0.8, 1.1]);
+      });
+      addMesh(new THREE.BoxGeometry(2.6, 0.45, 0.38), 0xd2c7b4, [0, R + 0.35, -1.4]);
+    } else if (chapterIndex === 3) {
+      // Chapter 4: Desert Arches (sand dunes + sandstone arches + oasis)
+      addMesh(new THREE.SphereGeometry(2.5, 10, 8), 0xebc18b, [-1.3, R - 1.1, 0.4], [0, 0, 0], [1.3, 0.65, 1.0]);
+      // Sandstone Arch
+      addMesh(new THREE.TorusGeometry(1.35, 0.34, 7, 14, Math.PI), 0xd47d58, [0.4, R + 0.15, 0.2], [0, 0.4, 0]);
+      addMesh(new THREE.TorusGeometry(0.95, 0.25, 7, 12, Math.PI), 0xc76d49, [-1.4, R + 0.15, -1.1], [0, -0.5, 0]);
+      // Oasis pool & palm
+      addMesh(new THREE.CircleGeometry(1.1, 12), 0x4cc4cf, [1.8, R + 0.12, -1.0], [-Math.PI / 2, 0, 0]);
+    } else {
+      // Chapter 5: Stone Courtyard (flagstone terrace + pillared arches + warm lantern)
+      addMesh(new THREE.CylinderGeometry(3.4, 3.6, 0.5, 8), 0xd9cfc0, [0, R - 0.05, 0]);
+      [[-1.4, -1.2], [1.4, -1.2], [-1.4, 1.2], [1.4, 1.2]].forEach(([px, pz]) => {
+        addMesh(new THREE.CylinderGeometry(0.22, 0.25, 1.7, 8), 0xe8dfd0, [px, R + 0.9, pz]);
+      });
+      addMesh(new THREE.BoxGeometry(3.2, 0.3, 0.45), 0xe2d6c3, [0, R + 1.85, -1.2]);
+      addMesh(new THREE.SphereGeometry(0.32, 8, 8), 0xffcf70, [0, R + 0.6, 0], [0, 0, 0], [1, 1, 1], 0xffae42);
+    }
+  }
+
+  function buildCosmicSkyAndPlanetoids() {
+    // Starfield dome
+    const starCount = 1100;
+    const starPos = new Float32Array(starCount * 3);
+    const rand = seededRandom(42);
+    for (let i = 0; i < starCount; i++) {
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(2 * rand() - 1);
+      const rad = 175 + rand() * 30;
+      starPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = rad * Math.cos(phi);
+      starPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xfff8eb,
+      size: 0.72,
+      transparent: true,
+      opacity: 0.92
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    spaceGroup.add(stars);
+    spaceGroup.userData.starMat = starMat;
+
+    // 5 Chapter Planetoids arranged in a majestic visible arc in the cosmic sky
+    const arcPositions = [
+      new THREE.Vector3(-42, 32, -88),  // Ch 1: Shepherd's Pasture (front-left sky)
+      new THREE.Vector3(38, 36, -92),   // Ch 2: Sea of Galilee
+      new THREE.Vector3(82, 29, -36),   // Ch 3: Olive Hills
+      new THREE.Vector3(-80, 28, -32),  // Ch 4: Desert Arches
+      new THREE.Vector3(0, 44, -108)    // Ch 5: Stone Courtyard
+    ];
+
+    for (let i = 0; i < 5; i++) {
+      const pGroup = new THREE.Group();
+      pGroup.position.copy(arcPositions[i]);
+      const mats = [];
+      buildPlanetoidLandmark(i, pGroup, mats);
+
+      // Soft atmospheric unlock halo ring
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: CHAPTERS[i + 1].planetColor,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide
+      });
+      const halo = new THREE.Mesh(new THREE.RingGeometry(6.2, 8.3, 32), haloMat);
+      pGroup.add(halo);
+
+      spaceGroup.add(pGroup);
+      planetoids.push({
+        index: i,
+        chapterId: i + 1,
+        group: pGroup,
+        mats,
+        halo,
+        haloMat,
+        unlockProgress: saveData.unlockedChapter >= i + 1 ? 1 : 0,
+        targetUnlock: saveData.unlockedChapter >= i + 1 ? 1 : 0
+      });
+    }
+    updatePlanetoidsColor(1.0);
+  }
+
+  function updatePlanetoidsColor(dt) {
+    planetoids.forEach((p, idx) => {
+      p.group.rotation.y += dt * (0.04 + idx * 0.008);
+      p.halo.lookAt(camera.position);
+
+      if (Math.abs(p.unlockProgress - p.targetUnlock) > 0.001) {
+        p.unlockProgress = lerp(p.unlockProgress, p.targetUnlock, clamp(dt * 1.4, 0, 1));
+      } else {
+        p.unlockProgress = p.targetUnlock;
+      }
+
+      const t = smoothstep(p.unlockProgress);
+      p.mats.forEach((m) => {
+        m.color.copy(m.userData.lockedColor).lerp(m.userData.targetColor, t);
+        if (m.emissive) {
+          m.emissive.setHex(0x000000).lerp(m.userData.targetEmissive, t);
+        }
+      });
+      p.haloMat.opacity = t * 0.28;
+    });
+  }
+
+  const daytimeClouds = [];
+  const diveClouds = [];
+  const diveCloudGroup = new THREE.Group();
+  diveCloudGroup.visible = false;
+  scene.add(diveCloudGroup);
+
+  function buildDaytimeSky() {
+    // Gradient Blue Sky Dome
+    const skyGeo = new THREE.SphereGeometry(220, 24, 16);
+    const pos = skyGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const zenith = new THREE.Color(0x52a3ea);
+    const horizon = new THREE.Color(0xc2e6ff);
+    const temp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const yNorm = clamp(pos.getY(i) / 220, 0, 1);
+      temp.copy(horizon).lerp(zenith, Math.pow(yNorm, 0.55));
+      colors[i * 3] = temp.r;
+      colors[i * 3 + 1] = temp.g;
+      colors[i * 3 + 2] = temp.b;
+    }
+    skyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+    daytimeSkyGroup.add(new THREE.Mesh(skyGeo, skyMat));
+
+    // Soft white drifting clouds
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      emissive: 0xddeeff,
+      emissiveIntensity: 0.2
+    });
+    const rand = seededRandom(77);
+    for (let i = 0; i < 22; i++) {
+      const cg = new THREE.Group();
+      const puffs = 3 + Math.floor(rand() * 3);
+      for (let p = 0; p < puffs; p++) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(2.4 + rand() * 1.8, 10, 8),
+          cloudMat
+        );
+        puff.position.set((p - puffs * 0.5) * 2.4, (rand() - 0.5) * 0.8, (rand() - 0.5) * 1.6);
+        puff.scale.set(1.4, 0.72, 1.0);
+        cg.add(puff);
+      }
+      const ang = rand() * Math.PI * 2;
+      const rad = 45 + rand() * 85;
+      cg.position.set(Math.cos(ang) * rad, 28 + rand() * 24, Math.sin(ang) * rad);
+      cg.userData = { speed: 0.35 + rand() * 0.45 };
+      daytimeSkyGroup.add(cg);
+      daytimeClouds.push(cg);
     }
 
-    .setting-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-bottom: 1px solid rgba(90, 70, 60, 0.1);
-      font-size: 14px;
-      font-weight: 600;
+    // Cloud puffs used during atmosphere entry dive
+    const diveMat = new THREE.MeshBasicMaterial({
+      color: 0xf7fbff,
+      transparent: true,
+      opacity: 0.0
+    });
+    diveCloudGroup.userData.mat = diveMat;
+    for (let i = 0; i < 18; i++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(3.2 + (i % 3), 10, 8), diveMat);
+      const a = (i / 18) * Math.PI * 2;
+      const r = 3.5 + (i % 4) * 2.2;
+      puff.position.set(Math.cos(a) * r, (i % 5 - 2) * 1.8, -12 - i * 1.4);
+      diveCloudGroup.add(puff);
+      diveClouds.push(puff);
+    }
+  }
+
+  // =========================================================================
+  // 9. WORLD BUILDERS: GARDEN OF EDEN (r=32) & SHEPHERD'S PASTURE (r=36)
+  // =========================================================================
+  const worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  const animatedFoliage = [];
+  const sheepList = [];
+  let edenWaterMesh = null;
+  let pastureWaterMesh = null;
+
+  function clearWorldGroup() {
+    while (worldGroup.children.length > 0) {
+      const obj = worldGroup.children[0];
+      worldGroup.remove(obj);
+    }
+    animatedFoliage.length = 0;
+    sheepList.length = 0;
+    edenWaterMesh = null;
+    pastureWaterMesh = null;
+  }
+
+  function createStylizedTree(type, x, z, scale = 1.0) {
+    const y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    g.position.set(x, y - 0.08, z);
+    g.scale.setScalar(scale);
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7b533c, roughness: 0.9 });
+
+    if (type === 'blossom') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 2.2, 7), trunkMat);
+      trunk.position.y = 1.1;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const colors = [0xffb4c6, 0xffd0dc, 0xff9eb8];
+      [[0, 2.5, 0, 1.35], [-0.75, 2.2, 0.4, 0.95], [0.75, 2.3, -0.35, 1.0]].forEach((p, idx) => {
+        const c = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(p[3], 1),
+          new THREE.MeshStandardMaterial({ color: colors[idx], roughness: 0.85, flatShading: true })
+        );
+        c.position.set(p[0], p[1], p[2]);
+        c.castShadow = true;
+        g.add(c);
+      });
+    } else if (type === 'cypress') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6), trunkMat);
+      trunk.position.y = 0.7;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x63ab87, roughness: 0.84, flatShading: true });
+      [[0, 2.0, 1.05, 1.8], [0, 3.1, 0.85, 1.7], [0, 4.1, 0.55, 1.4]].forEach(([cx, cy, rad, h]) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 7), leafMat);
+        cone.position.set(cx, cy, 0);
+        cone.castShadow = true;
+        g.add(cone);
+      });
+    } else if (type === 'willow') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.5, 7), trunkMat);
+      trunk.position.y = 1.25;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x90d9b2, roughness: 0.85, flatShading: true });
+      const top = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 7), leafMat);
+      top.position.y = 2.9;
+      top.scale.set(1.2, 0.85, 1.2);
+      top.castShadow = true;
+      g.add(top);
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 1.8, 6), leafMat);
+        drape.position.set(Math.cos(a) * 1.15, 2.0, Math.sin(a) * 1.15);
+        g.add(drape);
+      }
+    } else {
+      // Rounded fruit / meadow canopy
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.0, 7), trunkMat);
+      trunk.position.y = 1.0;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const canopyColor = type === 'gold' ? 0xf6c973 : type === 'olive' ? 0x7c9c69 : 0x7ac787;
+      const cMat = new THREE.MeshStandardMaterial({ color: canopyColor, roughness: 0.84, flatShading: true });
+      [[0, 2.5, 0, 1.3], [0.65, 2.25, 0.4, 0.9], [-0.6, 2.35, -0.3, 0.95]].forEach((p) => {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(p[3], 0), cMat);
+        puff.position.set(p[0], p[1], p[2]);
+        puff.castShadow = true;
+        g.add(puff);
+      });
     }
 
-    .setting-row:last-of-type {
-      border-bottom: none;
+    worldGroup.add(g);
+    animatedFoliage.push({ mesh: g, baseRot: g.rotation.z, phase: x * 0.3 + z * 0.2 });
+    return g;
+  }
+
+  function createFernAndFlowers(x, z, flowerPalette) {
+    const y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+
+    const fernMat = new THREE.MeshStandardMaterial({ color: 0x62b578, roughness: 0.85, flatShading: true });
+    for (let i = 0; i < 4; i++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 4), fernMat);
+      blade.position.y = 0.26;
+      blade.rotation.z = 0.55;
+      blade.rotation.y = (i / 4) * Math.PI * 2;
+      g.add(blade);
     }
 
-    .toggle-pill {
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(90, 70, 60, 0.18);
-      background: #8fd9ae;
-      color: #214231;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+    if (flowerPalette) {
+      const fCol = flowerPalette[Math.floor(Math.abs(x * 13 + z * 7)) % flowerPalette.length];
+      const fMat = new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.7 });
+      for (let i = 0; i < 3; i++) {
+        const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), fMat);
+        fl.position.set((i - 1) * 0.24, 0.22 + (i % 2) * 0.08, ((i * 3) % 2 - 0.5) * 0.22);
+        g.add(fl);
+      }
+    }
+    worldGroup.add(g);
+  }
+
+  function buildEdenWorld() {
+    clearWorldGroup();
+    spaceGroup.visible = true;
+    daytimeSkyGroup.visible = false;
+    scene.background.setHex(0x131026);
+    scene.fog.color.setHex(0x17142e);
+    scene.fog.density = 0.0042;
+    hemiLight.color.setHex(0xffeedd);
+    hemiLight.groundColor.setHex(0x3b3556);
+    hemiLight.intensity = 0.85;
+    dirLight.color.setHex(0xfff1d6);
+    dirLight.intensity = 1.15;
+    treeGlowLight.intensity = 1.3;
+
+    // 1. Expanded Garden Island Mesh (r = 32)
+    const islandGeo = new THREE.CylinderGeometry(EDEN_RADIUS, EDEN_RADIUS * 0.72, 6.2, 64, 18);
+    const pos = islandGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const cLush = new THREE.Color(0x88cf91);
+    const cMeadow = new THREE.Color(0x9be0a1);
+    const cSand = new THREE.Color(0xe6d2ab);
+    const cEarth = new THREE.Color(0x6e5140);
+    const temp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+
+      if (vy > 2.0) {
+        const h = getEdenHeight(vx, vz);
+        pos.setY(i, h);
+        const rDist = getEdenRiverDist(vx, vz);
+        if (rDist < 2.9 && Math.hypot(vx, vz) < EDEN_RADIUS - 2.0) {
+          temp.copy(cSand);
+        } else {
+          const n = 0.5 + 0.5 * Math.sin(vx * 0.17 + vz * 0.11);
+          temp.copy(cLush).lerp(cMeadow, n);
+        }
+      } else {
+        // Tapered rocky underside of the floating island
+        const wobble = Math.sin(vx * 0.25) * Math.cos(vz * 0.25) * 0.9;
+        pos.setY(i, vy - 2.8 + wobble);
+        temp.copy(cEarth);
+      }
+      colors[i * 3] = temp.r;
+      colors[i * 3 + 1] = temp.g;
+      colors[i * 3 + 2] = temp.b;
+    }
+    islandGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    islandGeo.computeVertexNormals();
+
+    const islandMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      flatShading: true
+    });
+    const islandMesh = new THREE.Mesh(islandGeo, islandMat);
+    islandMesh.receiveShadow = true;
+    worldGroup.add(islandMesh);
+
+    // 2. Shallow Turquoise River Surface
+    const waterGeo = new THREE.PlaneGeometry(11, EDEN_RADIUS * 1.88, 16, 48);
+    waterGeo.rotateX(-Math.PI / 2);
+    const wPos = waterGeo.attributes.position;
+    for (let i = 0; i < wPos.count; i++) {
+      const wz = wPos.getZ(i);
+      const wx = wPos.getX(i) * 0.52 + getEdenRiverCenterX(wz);
+      wPos.setX(i, wx);
+      // Clip height slightly under shore edges
+      wPos.setY(i, -0.09);
+    }
+    waterGeo.computeVertexNormals();
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x4ad5da,
+      emissive: 0x165f6e,
+      emissiveIntensity: 0.28,
+      roughness: 0.16,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.82
+    });
+    edenWaterMesh = new THREE.Mesh(waterGeo, waterMat);
+    edenWaterMesh.receiveShadow = true;
+    worldGroup.add(edenWaterMesh);
+
+    // 3. Central-West Tree of Life at (-8, -2)
+    const tolX = -8, tolZ = -2;
+    const tolY = getEdenHeight(tolX, tolZ);
+    const tol = new THREE.Group();
+    tol.position.set(tolX, tolY - 0.1, tolZ);
+
+    const tolTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7d533d, roughness: 0.88 });
+    const tolTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.88, 5.2, 10), tolTrunkMat);
+    tolTrunk.position.y = 2.6;
+    tolTrunk.castShadow = true;
+    tol.add(tolTrunk);
+
+    // Glowing heart inside Tree of Life
+    const tolCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe49c })
+    );
+    tolCore.position.set(0, 4.9, 0);
+    tol.add(tolCore);
+
+    const tolCanopies = [
+      [0, 5.8, 0, 2.6, 0xffd166],
+      [-1.7, 5.0, 1.0, 1.9, 0xff9e74],
+      [1.7, 5.1, -0.9, 1.95, 0xff85a1],
+      [0.3, 4.9, 1.7, 1.75, 0x9ce3b4]
+    ];
+    tolCanopies.forEach(([cx, cy, cz, cr, col]) => {
+      const m = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(cr, 1),
+        new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 0.18,
+          roughness: 0.72,
+          flatShading: true
+        })
+      );
+      m.position.set(cx, cy, cz);
+      m.castShadow = true;
+      tol.add(m);
+    });
+    worldGroup.add(tol);
+    treeGlowLight.position.set(tolX, tolY + 5.2, tolZ);
+
+    // 4. Eastern Tree of Knowledge at (19, 2)
+    const tokX = 19, tokZ = 2;
+    const tokY = getEdenHeight(tokX, tokZ);
+    const tok = new THREE.Group();
+    tok.position.set(tokX, tokY - 0.1, tokZ);
+
+    const tokTrunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.72, 4.6, 9),
+      new THREE.MeshStandardMaterial({ color: 0x5c3c34, roughness: 0.9 })
+    );
+    tokTrunk.position.y = 2.3;
+    tokTrunk.castShadow = true;
+    tok.add(tokTrunk);
+
+    const tokLeafMat = new THREE.MeshStandardMaterial({
+      color: 0xd9737d,
+      emissive: 0x451724,
+      emissiveIntensity: 0.2,
+      roughness: 0.75,
+      flatShading: true
+    });
+    [[0, 5.0, 0, 2.2], [-1.3, 4.4, 0.7, 1.5], [1.2, 4.5, -0.8, 1.5]].forEach((p) => {
+      const c = new THREE.Mesh(new THREE.DodecahedronGeometry(p[3], 1), tokLeafMat);
+      c.position.set(p[0], p[1], p[2]);
+      c.castShadow = true;
+      tok.add(c);
+    });
+    // Hanging golden-crimson fruits
+    const fruitMat = new THREE.MeshStandardMaterial({
+      color: 0xffb74d,
+      emissive: 0xff6b4a,
+      emissiveIntensity: 0.35
+    });
+    [[-1.1, 3.6, 1.0], [1.1, 3.7, 0.6], [0.2, 3.5, -1.2]].forEach((p) => {
+      const fr = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), fruitMat);
+      fr.position.set(p[0], p[1], p[2]);
+      tok.add(fr);
+    });
+    worldGroup.add(tok);
+
+    // 5. Diverse Stylized Pastel Trees, Groves, Ferns & Stones across wider garden
+    const rand = seededRandom(101);
+    const treeTypes = ['blossom', 'cypress', 'willow', 'gold', 'meadow'];
+    for (let i = 0; i < 38; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = 7 + rand() * (EDEN_RADIUS - 10.5);
+      const tx = Math.cos(ang) * dist;
+      const tz = Math.sin(ang) * dist;
+
+      // Keep clear of Tree of Life, Tree of Knowledge, and river channel
+      if (Math.hypot(tx - tolX, tz - tolZ) < 6.5) continue;
+      if (Math.hypot(tx - tokX, tz - tokZ) < 6.5) continue;
+      if (getEdenRiverDist(tx, tz) < 4.2) continue;
+
+      const tType = treeTypes[i % treeTypes.length];
+      createStylizedTree(tType, tx, tz, 0.85 + rand() * 0.5);
     }
 
-    .toggle-pill.muted {
-      background: #e2d8d2;
-      color: #6b5b54;
+    const edenFlowers = [0xffb7ce, 0xffe48f, 0xb7e4ff, 0xdfc4ff];
+    for (let i = 0; i < 65; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = 3 + rand() * (EDEN_RADIUS - 6);
+      const fx = Math.cos(ang) * dist;
+      const fz = Math.sin(ang) * dist;
+      if (getEdenRiverDist(fx, fz) < 3.0) continue;
+      createFernAndFlowers(fx, fz, edenFlowers);
     }
 
-    #volume-slider {
-      width: 140px;
-      accent-color: #e39b6d;
+    // Riverbank smooth stepping stones
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.9, flatShading: true });
+    for (let i = 0; i < 16; i++) {
+      const sz = -22 + i * 3.0;
+      const side = i % 2 === 0 ? -2.8 : 2.8;
+      const sx = getEdenRiverCenterX(sz) + side + (rand() - 0.5) * 0.8;
+      const sy = getEdenHeight(sx, sz);
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + rand() * 0.35, 0), stoneMat);
+      rock.position.set(sx, sy + 0.05, sz);
+      rock.scale.set(1.3, 0.55, 1.1);
+      rock.castShadow = true;
+      worldGroup.add(rock);
+    }
+  }
+
+  function createSheep(x, z, isLostLamb = false) {
+    const g = new THREE.Group();
+    const woolMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.92, flatShading: true });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0x453b35, roughness: 0.85 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(isLostLamb ? 0.36 : 0.48, 10, 8), woolMat);
+    body.scale.set(1.0, 0.92, 1.32);
+    body.position.y = isLostLamb ? 0.42 : 0.54;
+    body.castShadow = true;
+    g.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(isLostLamb ? 0.18 : 0.22, 8, 8), faceMat);
+    head.position.set(0, isLostLamb ? 0.56 : 0.7, isLostLamb ? 0.44 : 0.58);
+    g.add(head);
+
+    [-0.14, 0.14].forEach((lx) => {
+      [-0.22, 0.22].forEach((lz) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.36, 6), faceMat);
+        leg.position.set(lx, 0.18, lz);
+        g.add(leg);
+      });
+    });
+
+    g.position.set(x, getPastureHeight(x, z), z);
+    worldGroup.add(g);
+
+    const entry = {
+      group: g,
+      homeX: x,
+      homeZ: z,
+      targetX: x,
+      targetZ: z,
+      phase: Math.random() * Math.PI * 2,
+      isLostLamb,
+      comforted: false
+    };
+    sheepList.push(entry);
+    return entry;
+  }
+
+  function buildShepherdWorld() {
+    clearWorldGroup();
+    spaceGroup.visible = false;
+    daytimeSkyGroup.visible = true;
+    scene.background.setHex(0x8bc9f5);
+    scene.fog.color.setHex(0xbbe2ff);
+    scene.fog.density = 0.0046;
+    hemiLight.color.setHex(0xdff2ff);
+    hemiLight.groundColor.setHex(0x6e8c58);
+    hemiLight.intensity = 1.05;
+    dirLight.color.setHex(0xfff7e3);
+    dirLight.intensity = 1.32;
+    treeGlowLight.intensity = 0;
+
+    // 1. Full Explorable Rolling Pasture Terrain (r = 36)
+    const groundGeo = new THREE.PlaneGeometry(PASTURE_RADIUS * 2.1, PASTURE_RADIUS * 2.1, 72, 72);
+    groundGeo.rotateX(-Math.PI / 2);
+    const pos = groundGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const cGrass1 = new THREE.Color(0x88cf7c);
+    const cGrass2 = new THREE.Color(0xa6de8e);
+    const cSand = new THREE.Color(0xe6d4b3);
+    const temp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      const h = getPastureHeight(vx, vz);
+      pos.setY(i, h);
+
+      const sDist = getPastureStreamDist(vx, vz);
+      if (sDist < 2.7) {
+        temp.copy(cSand);
+      } else {
+        const n = 0.5 + 0.5 * Math.sin(vx * 0.14 - vz * 0.1);
+        temp.copy(cGrass1).lerp(cGrass2, n);
+      }
+      colors[i * 3] = temp.r;
+      colors[i * 3 + 1] = temp.g;
+      colors[i * 3 + 2] = temp.b;
+    }
+    groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    groundGeo.computeVertexNormals();
+
+    const groundMesh = new THREE.Mesh(
+      groundGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true })
+    );
+    groundMesh.receiveShadow = true;
+    worldGroup.add(groundMesh);
+
+    // 2. Winding Crystal Brook
+    const streamGeo = new THREE.PlaneGeometry(9, PASTURE_RADIUS * 2.0, 14, 48);
+    streamGeo.rotateX(-Math.PI / 2);
+    const sPos = streamGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const wz = sPos.getZ(i);
+      const wx = sPos.getX(i) * 0.48 + getPastureStreamCenterX(wz);
+      sPos.setX(i, wx);
+      sPos.setY(i, -0.08);
+    }
+    streamGeo.computeVertexNormals();
+    pastureWaterMesh = new THREE.Mesh(
+      streamGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0x56c8e8,
+        emissive: 0x1e6b8c,
+        emissiveIntensity: 0.16,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.84
+      })
+    );
+    worldGroup.add(pastureWaterMesh);
+
+    // 3. Meadow & Olive Trees, Overlook Tree, Wildflowers
+    createStylizedTree('olive', 14, -12, 1.35); // Overlook resting tree
+    const rand = seededRandom(303);
+    for (let i = 0; i < 32; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = 6 + rand() * (PASTURE_RADIUS - 8);
+      const tx = Math.cos(ang) * dist;
+      const tz = Math.sin(ang) * dist;
+      if (getPastureStreamDist(tx, tz) < 4.5) continue;
+      if (Math.hypot(tx - 14, tz + 12) < 5.5) continue;
+      if (Math.hypot(tx + 14, tz - 12) < 5.0) continue;
+      createStylizedTree(i % 2 === 0 ? 'olive' : 'meadow', tx, tz, 0.9 + rand() * 0.45);
     }
 
-    .reset-btn {
-      width: 100%;
-      margin-top: 14px;
-      padding: 10px 14px;
-      border-radius: 12px;
-      border: 1px solid rgba(180, 95, 85, 0.25);
-      background: rgba(235, 130, 115, 0.14);
-      color: #8f4139;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+    const pastureFlowers = [0xffffff, 0xffe484, 0xb8d8ff, 0xffc4d6];
+    for (let i = 0; i < 70; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = 2 + rand() * (PASTURE_RADIUS - 5);
+      const fx = Math.cos(ang) * dist;
+      const fz = Math.sin(ang) * dist;
+      if (getPastureStreamDist(fx, fz) < 2.8) continue;
+      createFernAndFlowers(fx, fz, pastureFlowers);
     }
 
-    /* Minimal Top HUD */
-    #hud-top {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 15;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.55s ease;
+    // 4. Flock of Gentle Grazing Sheep + Lost Lamb
+    createSheep(10, -8, false);
+    createSheep(12.5, -10.5, false);
+    createSheep(15.5, -9, false);
+    createSheep(11.5, -13, false);
+    // Lost lamb across the stream near northern boulders
+    createSheep(-13, -15, true);
+  }
+
+  // =========================================================================
+  // 10. 3D WATER DROPLETS, RIPPLES & FIREFLIES SYSTEM
+  // =========================================================================
+  const dropletPool = [];
+  const ripplePool = [];
+  const dropletGeo = new THREE.SphereGeometry(0.055, 6, 6);
+  const dropletMat = new THREE.MeshBasicMaterial({ color: 0xf7fdff, transparent: true, opacity: 0.92 });
+  const rippleGeo = new THREE.RingGeometry(0.14, 0.22, 16);
+  rippleGeo.rotateX(-Math.PI / 2);
+
+  for (let i = 0; i < 64; i++) {
+    const m = new THREE.Mesh(dropletGeo, dropletMat);
+    m.visible = false;
+    scene.add(m);
+    dropletPool.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.55 });
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const rMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const m = new THREE.Mesh(rippleGeo, rMat);
+    m.visible = false;
+    scene.add(m);
+    ripplePool.push({ mesh: m, mat: rMat, life: 0, maxLife: 0.75 });
+  }
+
+  function spawnWaterDroplets(x, y, z) {
+    let spawned = 0;
+    for (let i = 0; i < dropletPool.length && spawned < 9; i++) {
+      const d = dropletPool[i];
+      if (d.life <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 0.7 + Math.random() * 1.45;
+        d.mesh.position.set(x + (Math.random() - 0.5) * 0.14, y + 0.08, z + (Math.random() - 0.5) * 0.14);
+        d.vx = Math.cos(ang) * spd;
+        d.vy = 1.45 + Math.random() * 1.35;
+        d.vz = Math.sin(ang) * spd;
+        d.life = 0.45 + Math.random() * 0.22;
+        d.maxLife = d.life;
+        d.mesh.scale.setScalar(0.8 + Math.random() * 0.6);
+        d.mesh.visible = true;
+        spawned++;
+      }
+    }
+    for (let i = 0; i < ripplePool.length; i++) {
+      const rp = ripplePool[i];
+      if (rp.life <= 0) {
+        rp.mesh.position.set(x, -0.06, z);
+        rp.mesh.scale.setScalar(0.6);
+        rp.life = rp.maxLife;
+        rp.mat.opacity = 0.65;
+        rp.mesh.visible = true;
+        break;
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = 0; i < dropletPool.length; i++) {
+      const d = dropletPool[i];
+      if (d.life > 0) {
+        d.life -= dt;
+        d.vy -= 7.8 * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        const s = clamp(d.life / d.maxLife, 0, 1);
+        d.mesh.scale.setScalar(s);
+        if (d.life <= 0 || d.mesh.position.y < -0.15) {
+          d.life = 0;
+          d.mesh.visible = false;
+        }
+      }
+    }
+    for (let i = 0; i < ripplePool.length; i++) {
+      const rp = ripplePool[i];
+      if (rp.life > 0) {
+        rp.life -= dt;
+        const t = 1 - clamp(rp.life / rp.maxLife, 0, 1);
+        rp.mesh.scale.setScalar(0.6 + t * 2.8);
+        rp.mat.opacity = (1 - t) * 0.55;
+        if (rp.life <= 0) {
+          rp.life = 0;
+          rp.mesh.visible = false;
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 11. CHARACTER INSTANCES & CHAPTER STATE MACHINE
+  // =========================================================================
+  const characterGroup = new THREE.Group();
+  scene.add(characterGroup);
+
+  let playerChar = null;
+  let companionChar = null; // Eve in Ch 0, Jesus in Ch 1+
+  let playerMode = 'idle';
+  let companionMode = 'idle';
+
+  function clearCharacters() {
+    while (characterGroup.children.length > 0) {
+      characterGroup.remove(characterGroup.children[0]);
+    }
+    playerChar = null;
+    companionChar = null;
+  }
+
+  function spawnChapterCharacters(chapter) {
+    clearCharacters();
+    if (chapter === 0) {
+      // Adam (Player) & Eve (Companion)
+      playerChar = createArticulatedCharacter({
+        skinColor: 0xe3b18a,
+        tunicColor: 0xd8c3a5,
+        pantsColor: 0x9c7b5c,
+        hairColor: 0x4f3528,
+        hairStyle: 'short',
+        heightScale: 1.0
+      });
+      playerChar.root.position.set(-10.5, getEdenHeight(-10.5, -1), -1);
+      characterGroup.add(playerChar.root);
+
+      companionChar = createArticulatedCharacter({
+        skinColor: 0xedc2a0,
+        tunicColor: 0xf7e7dc,
+        hairColor: 0x6b4432,
+        hairStyle: 'long',
+        heightScale: 0.96
+      });
+      companionChar.root.position.set(-6.0, getEdenHeight(-6.0, -3.5), -3.5);
+      companionChar.root.rotation.y = -0.9;
+      characterGroup.add(companionChar.root);
+    } else {
+      // Remove Adam & Eve completely; spawn Disciple (Player) + Jesus (Warm, Dignified Companion)
+      playerChar = createArticulatedCharacter({
+        skinColor: 0xe0b28c,
+        tunicColor: 0x6d89a8,
+        pantsColor: 0x5c6470,
+        hairColor: 0x3f2d24,
+        hairStyle: 'short',
+        heightScale: 0.98
+      });
+      playerChar.root.position.set(-14, getPastureHeight(-14, 12), 12);
+      characterGroup.add(playerChar.root);
+
+      companionChar = createArticulatedCharacter({
+        skinColor: 0xdca880,
+        tunicColor: 0xf5ebdc,     // Warm cream woven tunic
+        mantleColor: 0xc26c4b,    // Soft terracotta mantle
+        hairColor: 0x4b3326,      // Soft warm chestnut hair & beard
+        hairStyle: 'wavy',
+        hasBeard: true,
+        heightScale: 1.03
+      });
+      companionChar.root.position.set(-12.2, getPastureHeight(-12.2, 10.6), 10.6);
+      companionChar.root.rotation.y = 0.6;
+      characterGroup.add(companionChar.root);
+    }
+  }
+
+  // =========================================================================
+  // 12. GAMEPLAY FLOW, STORY STEPS & SKY MAP ATMOSPHERE ENTRY
+  // =========================================================================
+  let gameState = 'genesis'; // 'genesis', 'title', 'playing', 'transition'
+  let storyStep = 0;
+  let actionProgress = 0;
+  let actionZoneActive = false;
+  let handsHeldTogether = false;
+  let restingTogether = false;
+
+  // Transition state for Chapter 0 -> Chapter 1 Sky Map Sweep & Atmosphere Dive
+  let transitionPhase = 'none'; // 'skyMapSweep', 'colorFlood', 'atmosphereDive', 'settle'
+  let transitionTimer = 0;
+  const sweepStartPos = new THREE.Vector3();
+  const sweepStartLook = new THREE.Vector3();
+  const camLookAt = new THREE.Vector3(-8, 1.5, -2);
+
+  // Camera orbit parameters (slow, contemplative)
+  let camYaw = 0.45;
+  let camPitch = 0.42;
+  let camDist = 11.5;
+
+  function setHint(text) {
+    if (!text) {
+      dom.controlHint.classList.remove('visible');
+    } else {
+      dom.controlHint.textContent = text;
+      dom.controlHint.classList.add('visible');
+    }
+  }
+
+  function setMeter(visible, progress = 0) {
+    dom.actionMeter.classList.toggle('visible', visible);
+    dom.actionMeterFill.style.width = `${Math.round(clamp(progress, 0, 1) * 100)}%`;
+  }
+
+  function updateHudForChapter(ch) {
+    dom.hudChapterPill.textContent = CHAPTERS[ch] ? CHAPTERS[ch].pill : 'Walk With Him';
+  }
+
+  function startChapter(chapterIndex, resumeStep = 0) {
+    currentChapter = chapterIndex;
+    storyStep = resumeStep;
+    actionProgress = 0;
+    handsHeldTogether = false;
+    restingTogether = false;
+    playerMode = 'idle';
+    companionMode = 'idle';
+    transitionPhase = 'none';
+
+    if (chapterIndex === 0) {
+      buildEdenWorld();
+    } else {
+      buildShepherdWorld();
+    }
+    spawnChapterCharacters(chapterIndex);
+    updateHudForChapter(chapterIndex);
+
+    const p = playerChar.root.position;
+    camLookAt.set(p.x, p.y + 1.2, p.z);
+    camYaw = chapterIndex === 0 ? 0.55 : -0.4;
+    camPitch = 0.38;
+    camDist = 10.8;
+
+    updateStoryPrompt();
+  }
+
+  function updateStoryPrompt() {
+    if (gameState !== 'playing') {
+      setHint('');
+      setMeter(false, 0);
+      return;
     }
 
-    #hud-top.visible {
-      opacity: 1;
-      pointer-events: auto;
+    if (currentChapter === 0) {
+      if (storyStep === 0) {
+        setHint('Walk toward Eve beside the Tree of Life');
+      } else if (storyStep === 1) {
+        setHint('Hold screen or Space to clasp hands with Eve');
+      } else if (storyStep === 2) {
+        setHint('Walk hand-in-hand across the turquoise river to the eastern Tree');
+      } else if (storyStep === 3) {
+        setHint('Hold screen or Space to rest together beneath the Tree');
+      } else {
+        setHint('');
+      }
+    } else {
+      if (storyStep === 0) {
+        setHint('Walk beside Jesus toward the still waters');
+      } else if (storyStep === 1) {
+        setHint('Cross the brook and hold to comfort the lost lamb');
+      } else if (storyStep === 2) {
+        setHint('Join Jesus beneath the olive tree on the eastern hill');
+      } else {
+        setHint('Walk freely in peace — Chapter I complete');
+      }
+    }
+  }
+
+  function beginChapterZeroToOneTransition() {
+    gameState = 'transition';
+    transitionPhase = 'skyMapSweep';
+    transitionTimer = 0;
+    actionZoneActive = false;
+    setMeter(false, 0);
+    dom.joystickZone.classList.remove('visible');
+    setHint('A distant world awakens in the heavens...');
+
+    sweepStartPos.copy(camera.position);
+    sweepStartLook.copy(camLookAt);
+
+    saveData.unlockedChapter = Math.max(saveData.unlockedChapter, 1);
+    saveData.chapter = 1;
+    saveData.step = 0;
+    writeSave();
+  }
+
+  function updateTransition(dt) {
+    transitionTimer += dt;
+    const targetPlanet = planetoids[0]; // Chapter 1 planetoid
+
+    if (transitionPhase === 'skyMapSweep') {
+      // Slow contemplative 3.8s sweep out to view Eden + the 5 planetoids in cosmic sky
+      const t = smoothstep(transitionTimer / 3.8);
+      const widePos = new THREE.Vector3(0, 26, 48);
+      const wideLook = new THREE.Vector3(-8, 22, -62);
+
+      camera.position.lerpVectors(sweepStartPos, widePos, t);
+      camLookAt.lerpVectors(sweepStartLook, wideLook, t);
+      camera.lookAt(camLookAt);
+
+      if (transitionTimer >= 3.8) {
+        transitionPhase = 'colorFlood';
+        transitionTimer = 0;
+        targetPlanet.targetUnlock = 1;
+        AudioEngine.playMilestoneChord();
+        setHint('Chapter I: Shepherd Pastures');
+      }
+    } else if (transitionPhase === 'colorFlood') {
+      // 2.6s watching Chapter 1's planetoid flood with rich pastel color
+      const t = smoothstep(transitionTimer / 2.6);
+      const focusPos = new THREE.Vector3(-24, 30, -32);
+      const focusLook = targetPlanet.group.position.clone();
+      camera.position.lerp(focusPos, dt * 1.4);
+      camLookAt.lerp(focusLook, dt * 1.8);
+      camera.lookAt(camLookAt);
+
+      if (transitionTimer >= 2.6) {
+        transitionPhase = 'atmosphereDive';
+        transitionTimer = 0;
+        sweepStartPos.copy(camera.position);
+        sweepStartLook.copy(camLookAt);
+        diveCloudGroup.visible = true;
+        setHint('');
+      }
+    } else if (transitionPhase === 'atmosphereDive') {
+      // 4.2s smooth dive into Planetoid 1's atmosphere -> seamless blue sky transition
+      const p = clamp(transitionTimer / 4.2, 0, 1);
+      const t = smoothstep(p);
+      const planetPos = targetPlanet.group.position;
+      const entryPoint = planetPos.clone().add(new THREE.Vector3(0, 6.5, 4.5));
+
+      camera.position.lerpVectors(sweepStartPos, entryPoint, t);
+      camLookAt.lerpVectors(sweepStartLook, planetPos, t);
+      camera.lookAt(camLookAt);
+
+      // Position dive clouds around camera view
+      diveCloudGroup.position.copy(camera.position);
+      diveCloudGroup.lookAt(planetPos);
+      const cloudPeak = Math.sin(p * Math.PI);
+      diveCloudGroup.userData.mat.opacity = clamp(cloudPeak * 0.92, 0, 0.92);
+
+      // Blend space indigo -> daytime blue sky
+      const spaceBg = new THREE.Color(0x131026);
+      const dayBg = new THREE.Color(0x8bc9f5);
+      scene.background.copy(spaceBg).lerp(dayBg, smoothstep((p - 0.35) / 0.55));
+      scene.fog.color.copy(scene.background);
+      if (spaceGroup.userData.starMat) {
+        spaceGroup.userData.starMat.opacity = clamp(1 - p * 1.8, 0, 0.92);
+      }
+
+      // At peak cloud cover (p >= 0.72), swap world from Eden + Space to Chapter 1 Daytime Terrain
+      if (p >= 0.72 && currentChapter === 0) {
+        currentChapter = 1;
+        storyStep = 0;
+        buildShepherdWorld();
+        spawnChapterCharacters(1);
+        updateHudForChapter(1);
+        // Set camera high above the sunlit hillside ready to settle down
+        sweepStartPos.set(-16, 15, 25);
+        camera.position.copy(sweepStartPos);
+        camLookAt.set(-12, 1.5, 11);
+        transitionPhase = 'settle';
+        transitionTimer = 0;
+      }
+    } else if (transitionPhase === 'settle') {
+      // 2.6s gentle landing settle down behind Disciple & Jesus
+      const t = smoothstep(transitionTimer / 2.6);
+      diveCloudGroup.userData.mat.opacity = clamp((1 - t) * 0.75, 0, 0.75);
+      if (t >= 0.95) diveCloudGroup.visible = false;
+
+      const pPos = playerChar.root.position;
+      const settleCam = new THREE.Vector3(pPos.x - 4.2, pPos.y + 4.4, pPos.z + 9.2);
+      const settleLook = new THREE.Vector3(pPos.x + 0.6, pPos.y + 1.2, pPos.z - 0.5);
+
+      camera.position.lerpVectors(sweepStartPos, settleCam, t);
+      camLookAt.lerp(settleLook, dt * 2.5);
+      camera.lookAt(camLookAt);
+
+      if (transitionTimer >= 2.6) {
+        diveCloudGroup.visible = false;
+        gameState = 'playing';
+        transitionPhase = 'none';
+        dom.joystickZone.classList.add('visible');
+        camYaw = -0.4;
+        camPitch = 0.38;
+        camDist = 10.8;
+        updateStoryPrompt();
+        AudioEngine.playChime(1.25, 0.08);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 13. INPUT & CONTROLS (JOYSTICK, KEYBOARD, CANVAS ORBIT & ACTION HOLD)
+  // =========================================================================
+  const input = {
+    joyX: 0,
+    joyY: 0,
+    joyMag: 0,
+    keys: new Set(),
+    holdingAction: false
+  };
+
+  let joyPointerId = null;
+  let joyCenter = { x: 0, y: 0 };
+  const JOY_MAX_RAD = 42;
+
+  function updateJoystickVisual(dx, dy, active, running) {
+    dom.joystickKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0px)`;
+    dom.joystickBase.classList.toggle('active', active);
+    dom.joystickBase.classList.toggle('running', running);
+  }
+
+  dom.joystickZone.addEventListener('pointerdown', (e) => {
+    AudioEngine.unlockNow();
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    dom.joystickZone.setPointerCapture(e.pointerId);
+    const rect = dom.joystickBase.getBoundingClientRect();
+    joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    handleJoyMove(e.clientX, e.clientY);
+  });
+
+  function handleJoyMove(cx, cy) {
+    let dx = cx - joyCenter.x;
+    let dy = cy - joyCenter.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > JOY_MAX_RAD) {
+      dx = (dx / dist) * JOY_MAX_RAD;
+      dy = (dy / dist) * JOY_MAX_RAD;
+    }
+    const norm = clamp(dist / JOY_MAX_RAD, 0, 1);
+    input.joyX = dist > 2 ? dx / JOY_MAX_RAD : 0;
+    input.joyY = dist > 2 ? dy / JOY_MAX_RAD : 0;
+    input.joyMag = norm;
+    updateJoystickVisual(dx, dy, true, norm > 0.78);
+  }
+
+  dom.joystickZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    handleJoyMove(e.clientX, e.clientY);
+  });
+
+  function releaseJoystick(e) {
+    if (e.pointerId !== joyPointerId) return;
+    joyPointerId = null;
+    input.joyX = 0;
+    input.joyY = 0;
+    input.joyMag = 0;
+    updateJoystickVisual(0, 0, false, false);
+  }
+  dom.joystickZone.addEventListener('pointerup', releaseJoystick);
+  dom.joystickZone.addEventListener('pointercancel', releaseJoystick);
+
+  // Canvas pointer: camera gentle drag OR hold-to-act for action meter
+  let camPointerId = null;
+  let lastCamPtr = { x: 0, y: 0 };
+  let totalDragDist = 0;
+
+  dom.canvas.addEventListener('pointerdown', (e) => {
+    AudioEngine.unlockNow();
+    if (camPointerId !== null) return;
+    camPointerId = e.pointerId;
+    lastCamPtr = { x: e.clientX, y: e.clientY };
+    totalDragDist = 0;
+    if (gameState === 'playing' && actionZoneActive) {
+      input.holdingAction = true;
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== camPointerId) return;
+    const dx = e.clientX - lastCamPtr.x;
+    const dy = e.clientY - lastCamPtr.y;
+    totalDragDist += Math.hypot(dx, dy);
+    lastCamPtr = { x: e.clientX, y: e.clientY };
+
+    if (gameState === 'playing' && totalDragDist > 8) {
+      camYaw -= dx * 0.0052;
+      camPitch = clamp(camPitch + dy * 0.0042, 0.16, 0.92);
+    }
+  });
+
+  function releaseCamPointer(e) {
+    if (e.pointerId !== camPointerId) return;
+    camPointerId = null;
+    input.holdingAction = false;
+  }
+  window.addEventListener('pointerup', releaseCamPointer);
+  window.addEventListener('pointercancel', releaseCamPointer);
+
+  window.addEventListener('keydown', (e) => {
+    AudioEngine.unlockNow();
+    input.keys.add(e.code);
+    if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') {
+      input.holdingAction = true;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    input.keys.delete(e.code);
+    if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') {
+      input.holdingAction = false;
+    }
+  });
+
+  // =========================================================================
+  // 14. UI, MODAL & TITLE SCREEN EVENT BINDINGS
+  // =========================================================================
+  function openSettings() {
+    dom.settingsModal.classList.add('open');
+    dom.settingsModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSettings() {
+    dom.settingsModal.classList.remove('open');
+    dom.settingsModal.setAttribute('aria-hidden', 'true');
+  }
+
+  function enterGameplay(chapter, step) {
+    dom.titleScreen.classList.remove('visible');
+    dom.hudTop.classList.add('visible');
+    dom.joystickZone.classList.add('visible');
+    gameState = 'playing';
+    saveData.hasStarted = true;
+    saveData.chapter = chapter;
+    saveData.step = step;
+    writeSave();
+    startChapter(chapter, step);
+    AudioEngine.playChime(1.0, 0.07);
+  }
+
+  dom.startBtn.addEventListener('click', () => {
+    AudioEngine.unlockNow();
+    enterGameplay(0, 0);
+  });
+
+  dom.continueBtn.addEventListener('click', () => {
+    AudioEngine.unlockNow();
+    enterGameplay(saveData.chapter, saveData.step);
+  });
+
+  dom.titleSettingsBtn.addEventListener('click', () => {
+    AudioEngine.unlockNow();
+    openSettings();
+  });
+
+  dom.hudSoundBtn.addEventListener('click', () => {
+    AudioEngine.unlockNow();
+    openSettings();
+  });
+
+  dom.closeSettingsBtn.addEventListener('click', closeSettings);
+
+  dom.settingsModal.addEventListener('click', (e) => {
+    if (e.target === dom.settingsModal) closeSettings();
+  });
+
+  dom.muteToggleBtn.addEventListener('click', () => {
+    AudioEngine.unlockNow();
+    saveData.settings.muted = !saveData.settings.muted;
+    writeSave();
+    refreshSettingsUI();
+    AudioEngine.applyVolume();
+  });
+
+  dom.volumeSlider.addEventListener('input', (e) => {
+    saveData.settings.volume = Number(e.target.value);
+    if (saveData.settings.volume > 0 && saveData.settings.muted) {
+      saveData.settings.muted = false;
+    }
+    writeSave();
+    refreshSettingsUI();
+    AudioEngine.applyVolume();
+  });
+
+  dom.resetProgressBtn.addEventListener('click', () => {
+    const keptSettings = { ...saveData.settings };
+    saveData = defaultSave();
+    saveData.settings = keptSettings;
+    writeSave();
+    refreshSettingsUI();
+    planetoids.forEach((p) => {
+      p.targetUnlock = 0;
+      p.unlockProgress = 0;
+    });
+    updatePlanetoidsColor(1.0);
+    closeSettings();
+    if (gameState === 'playing') {
+      enterGameplay(0, 0);
+    }
+  });
+
+  // =========================================================================
+  // 15. PLAYER, COMPANION & STORY UPDATE LOOP
+  // =========================================================================
+  function getMovementVector() {
+    let kx = 0, ky = 0;
+    if (input.keys.has('KeyA') || input.keys.has('ArrowLeft')) kx -= 1;
+    if (input.keys.has('KeyD') || input.keys.has('ArrowRight')) kx += 1;
+    if (input.keys.has('KeyW') || input.keys.has('ArrowUp')) ky -= 1;
+    if (input.keys.has('KeyS') || input.keys.has('ArrowDown')) ky += 1;
+
+    let sx = input.joyX + kx;
+    let sy = input.joyY + ky;
+    const mag = Math.hypot(sx, sy);
+    if (mag > 1) {
+      sx /= mag;
+      sy /= mag;
+    }
+    const runIntent = input.joyMag > 0.78 || (mag > 0.1 && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight')));
+    return { sx, sy, mag: clamp(mag, 0, 1), runIntent };
+  }
+
+  function handleFootstepAudioAndSplashes(char, sideSign) {
+    const yaw = char.root.rotation.y;
+    const fx = char.root.position.x + Math.cos(yaw) * sideSign;
+    const fz = char.root.position.z - Math.sin(yaw) * sideSign;
+    if (isInWater(fx, fz)) {
+      spawnWaterDroplets(fx, 0.0, fz);
+      AudioEngine.playWaterFootstep();
+    } else if (char === playerChar) {
+      AudioEngine.playGrassFootstep();
+    }
+  }
+
+  function updatePlaying(dt, elapsed) {
+    if (!playerChar || !companionChar) return;
+    const pPos = playerChar.root.position;
+    const cPos = companionChar.root.position;
+    const maxR = currentChapter === 0 ? EDEN_RADIUS - 1.8 : PASTURE_RADIUS - 2.0;
+
+    // 1. Player Movement (Slow, contemplative pacing: 3.2 walk / 5.2 run)
+    const { sx, sy, mag, runIntent } = getMovementVector();
+    let moveSpeed = 0;
+
+    if (mag > 0.06 && !restingTogether) {
+      const fwdX = -Math.sin(camYaw);
+      const fwdZ = -Math.cos(camYaw);
+      const rightX = Math.cos(camYaw);
+      const rightZ = -Math.sin(camYaw);
+
+      const worldX = fwdX * (-sy) + rightX * sx;
+      const worldZ = fwdZ * (-sy) + rightZ * sx;
+      const wLen = Math.hypot(worldX, worldZ) || 1;
+      const dirX = worldX / wLen;
+      const dirZ = worldZ / wLen;
+
+      const targetSpeed = runIntent ? RUN_SPEED : WALK_SPEED * clamp(mag * 1.15, 0.45, 1.0);
+      moveSpeed = targetSpeed;
+
+      pPos.x += dirX * targetSpeed * dt;
+      pPos.z += dirZ * targetSpeed * dt;
+
+      const r = Math.hypot(pPos.x, pPos.z);
+      if (r > maxR) {
+        pPos.x = (pPos.x / r) * maxR;
+        pPos.z = (pPos.z / r) * maxR;
+      }
+
+      const targetYaw = Math.atan2(dirX, dirZ);
+      playerChar.root.rotation.y = lerpAngle(playerChar.root.rotation.y, targetYaw, clamp(dt * 8, 0, 1));
     }
 
-    .title-pill {
-      padding: 7px 16px;
-      border-radius: 999px;
-      background: rgba(255, 250, 244, 0.65);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.78);
-      color: #3d312c;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      box-shadow: 0 4px 18px rgba(18, 14, 28, 0.18);
-      white-space: nowrap;
+    playerChar.speed = damp(playerChar.speed, moveSpeed, 9, dt);
+    pPos.y = damp(pPos.y, getTerrainHeight(pPos.x, pPos.z), 12, dt);
+
+    // 2. Companion Movement & Behavior
+    let compTargetSpeed = 0;
+    if (currentChapter === 0) {
+      if (storyStep === 0) {
+        // Eve gently faces Adam
+        const lookYaw = Math.atan2(pPos.x - cPos.x, pPos.z - cPos.z);
+        companionChar.root.rotation.y = lerpAngle(companionChar.root.rotation.y, lookYaw, dt * 3);
+      } else if (handsHeldTogether && storyStep >= 2 && !restingTogether) {
+        // Eve walks peacefully beside Adam (right side offset)
+        const pYaw = playerChar.root.rotation.y;
+        const sideOffsetX = Math.cos(pYaw) * 0.85;
+        const sideOffsetZ = -Math.sin(pYaw) * 0.85;
+        const tx = pPos.x + sideOffsetX;
+        const tz = pPos.z + sideOffsetZ;
+        const dx = tx - cPos.x;
+        const dz = tz - cPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.15) {
+          compTargetSpeed = clamp(dist * 3.4, 0.6, RUN_SPEED);
+          cPos.x += (dx / dist) * compTargetSpeed * dt;
+          cPos.z += (dz / dist) * compTargetSpeed * dt;
+          companionChar.root.rotation.y = lerpAngle(companionChar.root.rotation.y, Math.atan2(dx, dz), dt * 7);
+        } else {
+          companionChar.root.rotation.y = lerpAngle(companionChar.root.rotation.y, pYaw, dt * 6);
+        }
+      }
+    } else {
+      // Chapter 1: Jesus walks calmly beside the Disciple at a respectful ~1.6-unit offset
+      if (!restingTogether) {
+        const pYaw = playerChar.root.rotation.y;
+        const sideX = pPos.x + Math.cos(pYaw) * 1.35 - Math.sin(pYaw) * 0.45;
+        const sideZ = pPos.z - Math.sin(pYaw) * 1.35 - Math.cos(pYaw) * 0.45;
+        const dx = sideX - cPos.x;
+        const dz = sideZ - cPos.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 0.9) {
+          compTargetSpeed = clamp((dist - 0.6) * 2.6, 1.0, RUN_SPEED * 0.96);
+          cPos.x += (dx / dist) * compTargetSpeed * dt;
+          cPos.z += (dz / dist) * compTargetSpeed * dt;
+          companionChar.root.rotation.y = lerpAngle(companionChar.root.rotation.y, Math.atan2(dx, dz), dt * 5.5);
+        } else {
+          // Turn calmly toward the disciple when standing still
+          const faceYaw = Math.atan2(pPos.x - cPos.x, pPos.z - cPos.z);
+          companionChar.root.rotation.y = lerpAngle(companionChar.root.rotation.y, faceYaw, dt * 2.5);
+        }
+      }
     }
 
-    .hud-icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.78);
-      background: rgba(255, 250, 244, 0.65);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: #3d312c;
-      font-size: 15px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 14px rgba(18, 14, 28, 0.18);
-      cursor: pointer;
+    companionChar.speed = damp(companionChar.speed, compTargetSpeed, 8, dt);
+    cPos.y = damp(cPos.y, getTerrainHeight(cPos.x, cPos.z), 12, dt);
+
+    // 3. Story Milestones & Tactile Action Meter
+    actionZoneActive = false;
+
+    if (currentChapter === 0) {
+      const distToEve = Math.hypot(pPos.x - cPos.x, pPos.z - cPos.z);
+      const distToTok = Math.hypot(pPos.x - 19, pPos.z - 2);
+
+      if (storyStep === 0 && distToEve < 2.8) {
+        storyStep = 1;
+        saveData.step = 1;
+        writeSave();
+        updateStoryPrompt();
+        AudioEngine.playChime(1.12, 0.07);
+      } else if (storyStep === 1) {
+        if (distToEve < 3.4) {
+          actionZoneActive = true;
+          playerMode = input.holdingAction ? 'claspBoth' : 'idle';
+          companionMode = input.holdingAction ? 'claspBoth' : 'idle';
+          if (input.holdingAction) {
+            const lookEve = Math.atan2(cPos.x - pPos.x, cPos.z - pPos.z);
+            playerChar.root.rotation.y = lerpAngle(playerChar.root.rotation.y, lookEve, dt * 6);
+            actionProgress += dt * 0.72;
+            if (actionProgress >= 1) {
+              actionProgress = 0;
+              handsHeldTogether = true;
+              playerChar.holdingHandsSide = 1;
+              companionChar.holdingHandsSide = -1;
+              storyStep = 2;
+              saveData.step = 2;
+              writeSave();
+              updateStoryPrompt();
+              AudioEngine.playMilestoneChord();
+            }
+          } else {
+            actionProgress = Math.max(0, actionProgress - dt * 0.25);
+          }
+        } else {
+          setHint('Return near Eve to clasp hands');
+          actionProgress = 0;
+        }
+      } else if (storyStep === 2) {
+        playerMode = 'holdHands';
+        companionMode = 'holdHands';
+        if (distToTok < 4.5) {
+          storyStep = 3;
+          saveData.step = 3;
+          writeSave();
+          updateStoryPrompt();
+          AudioEngine.playChime(1.33, 0.08);
+        }
+      } else if (storyStep === 3) {
+        if (distToTok < 6.0) {
+          actionZoneActive = true;
+          playerMode = input.holdingAction ? 'sit' : 'holdHands';
+          companionMode = input.holdingAction ? 'sit' : 'holdHands';
+          if (input.holdingAction) {
+            actionProgress += dt * 0.65;
+            if (actionProgress >= 1) {
+              actionProgress = 1;
+              restingTogether = true;
+              playerMode = 'sit';
+              companionMode = 'sit';
+              beginChapterZeroToOneTransition();
+            }
+          } else {
+            actionProgress = Math.max(0, actionProgress - dt * 0.22);
+          }
+        }
+      }
+    } else {
+      // Chapter 1: Shepherd Pastures
+      const streamDist = getPastureStreamDist(pPos.x, pPos.z);
+      const lostLamb = sheepList.find((s) => s.isLostLamb);
+      const overlookDist = Math.hypot(pPos.x - 14, pPos.z + 12);
+
+      if (storyStep === 0 && streamDist < 3.2) {
+        storyStep = 1;
+        saveData.step = 1;
+        writeSave();
+        updateStoryPrompt();
+        AudioEngine.playChime(1.18, 0.075);
+      } else if (storyStep === 1 && lostLamb) {
+        const lambDist = Math.hypot(pPos.x - lostLamb.group.position.x, pPos.z - lostLamb.group.position.z);
+        if (lambDist < 3.2) {
+          actionZoneActive = true;
+          if (input.holdingAction) {
+            playerMode = 'sit';
+            actionProgress += dt * 0.72;
+            if (actionProgress >= 1) {
+              actionProgress = 0;
+              playerMode = 'idle';
+              lostLamb.comforted = true;
+              lostLamb.targetX = 13.0;
+              lostLamb.targetZ = -10.0;
+              storyStep = 2;
+              saveData.step = 2;
+              writeSave();
+              updateStoryPrompt();
+              AudioEngine.playMilestoneChord();
+            }
+          } else {
+            playerMode = 'idle';
+            actionProgress = Math.max(0, actionProgress - dt * 0.25);
+          }
+        } else {
+          playerMode = 'idle';
+        }
+      } else if (storyStep === 2) {
+        if (overlookDist < 4.5) {
+          actionZoneActive = true;
+          if (input.holdingAction) {
+            playerMode = 'sit';
+            companionMode = 'sit';
+            actionProgress += dt * 0.65;
+            if (actionProgress >= 1) {
+              actionProgress = 0;
+              restingTogether = true;
+              storyStep = 3;
+              saveData.step = 3;
+              writeSave();
+              updateStoryPrompt();
+              AudioEngine.playMilestoneChord();
+              setTimeout(() => { restingTogether = false; playerMode = 'idle'; companionMode = 'idle'; }, 4200);
+            }
+          } else {
+            actionProgress = Math.max(0, actionProgress - dt * 0.22);
+          }
+        }
+      }
     }
 
-    /* Rectangular Tactile Fill Meter (#action-meter) */
-    #action-meter {
-      position: fixed;
-      left: 50%;
-      bottom: calc(max(30px, env(safe-area-inset-bottom)) + 56px);
-      transform: translateX(-50%);
-      width: 180px;
-      height: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.8);
-      border-radius: 4px;
-      background: rgba(20, 16, 30, 0.38);
-      overflow: hidden;
-      z-index: 24;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.3s ease;
+    setMeter(actionZoneActive, actionProgress);
+
+    // 4. Animate Articulated Characters
+    animateCharacter(playerChar, dt, elapsed, playerMode, {
+      phaseOffset: 0,
+      onFootstep: (side) => handleFootstepAudioAndSplashes(playerChar, side)
+    });
+    animateCharacter(companionChar, dt, elapsed, companionMode, {
+      phaseOffset: 1.4,
+      onFootstep: (side) => handleFootstepAudioAndSplashes(companionChar, side)
+    });
+
+    // 5. Update Sheep Flock in Chapter 1
+    sheepList.forEach((s) => {
+      if (s.isLostLamb && s.comforted) {
+        const dx = s.targetX - s.group.position.x;
+        const dz = s.targetZ - s.group.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.6) {
+          s.group.position.x += (dx / d) * 2.4 * dt;
+          s.group.position.z += (dz / d) * 2.4 * dt;
+          s.group.rotation.y = lerpAngle(s.group.rotation.y, Math.atan2(dx, dz), dt * 5);
+        }
+      }
+      const sy = getPastureHeight(s.group.position.x, s.group.position.z);
+      s.group.position.y = sy + Math.abs(Math.sin(elapsed * 2.2 + s.phase)) * 0.05;
+    });
+
+    // 6. Contemplative Camera Follow
+    const targetLook = new THREE.Vector3(pPos.x, pPos.y + 1.25, pPos.z);
+    camLookAt.lerp(targetLook, 1 - Math.exp(-3.6 * dt));
+
+    const idealCamX = camLookAt.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+    const idealCamZ = camLookAt.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+    const idealCamY = Math.max(
+      getTerrainHeight(idealCamX, idealCamZ) + 1.4,
+      camLookAt.y + Math.sin(camPitch) * camDist
+    );
+
+    camera.position.x = damp(camera.position.x, idealCamX, 4.2, dt);
+    camera.position.y = damp(camera.position.y, idealCamY, 4.2, dt);
+    camera.position.z = damp(camera.position.z, idealCamZ, 4.2, dt);
+    camera.lookAt(camLookAt);
+  }
+
+  // =========================================================================
+  // 16. MAIN RENDER LOOP & BIG BANG LAUNCH SEQUENCE
+  // =========================================================================
+  let lastTime = performance.now();
+  let elapsed = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    elapsed += dt;
+
+    // Gentle tree sway & water shimmer
+    for (let i = 0; i < animatedFoliage.length; i++) {
+      const f = animatedFoliage[i];
+      f.mesh.rotation.z = f.baseRot + Math.sin(elapsed * 1.1 + f.phase) * 0.022;
+    }
+    if (edenWaterMesh) {
+      edenWaterMesh.position.y = Math.sin(elapsed * 1.6) * 0.015;
+    }
+    if (pastureWaterMesh) {
+      pastureWaterMesh.position.y = Math.sin(elapsed * 1.8) * 0.015;
     }
 
-    #action-meter.visible {
-      opacity: 1;
+    // Drift daytime clouds slowly
+    if (daytimeSkyGroup.visible) {
+      for (let i = 0; i < daytimeClouds.length; i++) {
+        const c = daytimeClouds[i];
+        c.position.x += c.userData.speed * dt;
+        if (c.position.x > 130) c.position.x = -130;
+      }
     }
 
-    #action-meter-fill {
-      width: 0%;
-      height: 100%;
-      background: #ffd166;
-      transition: width 0.06s linear;
+    updatePlanetoidsColor(dt);
+    updateParticles(dt);
+
+    if (gameState === 'genesis' || gameState === 'title') {
+      // Slow contemplative orbit around Garden of Eden & Cosmic Sky Map
+      const orbitYaw = elapsed * 0.09;
+      camera.position.set(
+        Math.sin(orbitYaw) * 26 - 4,
+        13.5 + Math.sin(elapsed * 0.3) * 1.2,
+        Math.cos(orbitYaw) * 26
+      );
+      camera.lookAt(-2, 4.2, -4);
+      if (playerChar) animateCharacter(playerChar, dt, elapsed, 'idle', { phaseOffset: 0 });
+      if (companionChar) animateCharacter(companionChar, dt, elapsed, 'idle', { phaseOffset: 1.5 });
+    } else if (gameState === 'playing') {
+      updatePlaying(dt, elapsed);
+    } else if (gameState === 'transition') {
+      updateTransition(dt);
     }
 
-    /* Clean Controller-Only Hint Bar (#control-hint) */
-    #control-hint {
-      position: fixed;
-      left: 50%;
-      bottom: max(28px, env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      padding: 10px 22px;
-      border-radius: 999px;
-      background: rgba(22, 18, 36, 0.56);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      color: #ffffff;
-      font-family: Georgia, "SF Pro Rounded", "Segoe UI", serif;
-      font-size: 18px;
-      font-weight: 500;
-      line-height: 1.3;
-      text-align: center;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-      max-width: min(92vw, 560px);
-      z-index: 23;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.55s ease;
-    }
+    renderer.render(scene, camera);
+  }
 
-    #control-hint.visible {
-      opacity: 1;
-    }
+  function handleResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', handleResize);
 
-    /* Bottom-Left Virtual Joystick (Walk + Outer-Rim Run) */
-    #joystick-zone {
-      position: fixed;
-      left: max(20px, env(safe-area-inset-left));
-      bottom: max(22px, env(safe-area-inset-bottom));
-      width: 136px;
-      height: 136px;
-      z-index: 20;
-      touch-action: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.45s ease;
-    }
+  function init() {
+    refreshSettingsUI();
+    buildCosmicSkyAndPlanetoids();
+    buildDaytimeSky();
+    buildEdenWorld();
+    spawnChapterCharacters(0);
 
-    #joystick-zone.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    // Big Bang Launch Sequence + Immediate Music Start
+    dom.genesisOverlay.classList.add('active');
+    dom.genesisSpark.classList.remove('burst');
 
-    #joystick-base {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.36), rgba(255, 248, 240, 0.14));
-      border: 2px solid rgba(255, 255, 255, 0.62);
-      box-shadow: 0 8px 24px rgba(16, 12, 24, 0.25), inset 0 0 0 14px rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.12s ease, border-color 0.12s ease;
-    }
+    setTimeout(() => {
+      dom.genesisSpark.classList.add('burst');
+      AudioEngine.startFromBigBang();
+    }, 320);
 
-    #joystick-base.active {
-      border-color: rgba(255, 232, 185, 0.92);
-      transform: scale(1.03);
-    }
+    setTimeout(() => {
+      dom.genesisOverlay.classList.remove('active');
+      gameState = 'title';
+      dom.titleScreen.classList.add('visible');
+    }, 1250);
 
-    #joystick-base.running {
-      border-color: #ffd166;
-      box-shadow: 0 8px 26px rgba(255, 200, 100, 0.34), inset 0 0 0 14px rgba(255, 224, 140, 0.16);
-    }
+    requestAnimationFrame(animate);
+  }
 
-    #joystick-knob {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fffdf9, #f7dfbe);
-      border: 2px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 4px 14px rgba(30, 20, 18, 0.32);
-      position: absolute;
-      transform: translate3d(0px, 0px, 0px);
-      pointer-events: none;
-    }
-  </style>
-</head>
-<body>
-  <canvas id="game-canvas"></canvas>
-
-  <!-- Black Launch Overlay & Spark -->
-  <div id="genesis-overlay">
-    <div id="genesis-spark"></div>
-  </div>
-
-  <!-- Title Overlay (Opacity 0 until Big Bang finishes) -->
-  <div id="title-screen">
-    <div id="title-anchor">
-      <h1 id="game-title">WALK WITH HIM</h1>
-      <button id="start-btn" class="title-btn-primary">START</button>
-      <button id="continue-btn" class="title-btn-continue" style="display:none;">CONTINUE</button>
-      <button id="title-settings-btn" class="title-btn-secondary">SETTINGS / SOUND</button>
-    </div>
-  </div>
-
-  <!-- Settings / Sound Panel -->
-  <div id="settings-modal" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title">Settings &amp; Sound</div>
-        <button id="close-settings-btn" class="close-btn" aria-label="Close">×</button>
-      </div>
-      <div class="setting-row">
-        <span>Ambient Sound</span>
-        <button id="mute-toggle-btn" class="toggle-pill">ON</button>
-      </div>
-      <div class="setting-row">
-        <span>Volume</span>
-        <input id="volume-slider" type="range" min="0" max="100" value="65" />
-      </div>
-      <button id="reset-progress-btn" class="reset-btn">Reset Saved Progress</button>
-    </div>
-  </div>
-
-  <!-- Minimal Top HUD -->
-  <div id="hud-top">
-    <div class="title-pill" id="hud-chapter-pill">Garden of Eden</div>
-    <button id="hud-sound-btn" class="hud-icon-btn" aria-label="Sound Settings">♫</button>
-  </div>
-
-  <!-- Tactile Rectangular Fill Meter -->
-  <div id="action-meter">
-    <div id="action-meter-fill"></div>
-  </div>
-
-  <!-- Clean Controller-Only Hint Bar -->
-  <div id="control-hint"></div>
-
-  <!-- Bottom-Left Virtual Joystick -->
-  <div id="joystick-zone" aria-label="Movement Joystick">
-    <div id="joystick-base">
-      <div id="joystick-knob"></div>
-    </div>
-  </div>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="game.js?v=25"></script>
-</body>
-</html>
+  init();
+})();
