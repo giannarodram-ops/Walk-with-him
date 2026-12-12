@@ -9,35 +9,28 @@
   <meta name="theme-color" content="#8ecaff" />
   <title>Walk With Him</title>
 
-  <!-- On-screen error reporter for iPhone Safari debugging -->
   <script>
     (function () {
-      function showErrorBox(text) {
+      function showError(msg) {
         var box = document.getElementById('error-box');
         if (!box) {
           box = document.createElement('div');
           box.id = 'error-box';
-          box.style.cssText =
-            'position:fixed;top:44px;left:12px;right:12px;z-index:99999;padding:12px 14px;' +
-            'border-radius:12px;background:rgba(155,28,42,0.94);color:#fff;font-family:monospace;' +
-            'font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word;' +
-            'box-shadow:0 8px 24px rgba(0,0,0,0.35);';
           (document.body || document.documentElement).appendChild(box);
         }
         box.style.display = 'block';
-        box.textContent += (box.textContent ? '\n\n' : '') + text;
+        box.textContent += (box.textContent ? '\n' : '') + msg;
       }
       window.onerror = function (msg, src, line, col) {
-        showErrorBox('JS Error: ' + msg + '\nLine: ' + line + ':' + col + (src ? '\n' + src : ''));
+        showError('Error: ' + msg + ' (Line ' + line + ':' + col + ')');
         return false;
       };
       window.addEventListener('unhandledrejection', function (e) {
-        showErrorBox('Promise Error: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+        showError('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
       });
     })();
   </script>
 
-  <!-- iPhone Full-Screen Home Screen App Support -->
   <link
     rel="apple-touch-icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%238ecaff'/%3E%3Cstop offset='1' stop-color='%23ffe6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 128 V76 M90 92 L72 76 M90 88 L108 72' stroke='%237d533d' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='90' cy='58' r='26' fill='%23ffd166'/%3E%3Ccircle cx='68' cy='68' r='20' fill='%23ff9e74'/%3E%3Ccircle cx='112' cy='68' r='20' fill='%23ff85a1'/%3E%3Cellipse cx='90' cy='132' rx='44' ry='14' fill='%2395e3b4'/%3E%3C/svg%3E"
@@ -67,6 +60,25 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
     }
 
+    #error-box {
+      display: none;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 99999;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(155, 28, 42, 0.94);
+      color: #ffffff;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
     #game-canvas {
       display: block;
       width: 100%;
@@ -74,7 +86,41 @@
       touch-action: none;
     }
 
-    /* Title Screen Overlay (Directly overlapping Tree of Life trunk) */
+    /* Black Genesis Launch Overlay & Center Glowing Spark */
+    #genesis-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: #040407;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.95s ease;
+    }
+
+    #genesis-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #genesis-spark {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 0%, #ffe8b0 42%, rgba(255, 209, 102, 0) 75%);
+      box-shadow: 0 0 36px 14px rgba(255, 232, 175, 0.65), 0 0 84px 28px rgba(255, 198, 130, 0.35);
+      transform: scale(1);
+      transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
+    }
+
+    #genesis-spark.burst {
+      transform: scale(46);
+      opacity: 0;
+    }
+
+    /* Tree-Trunk Title Screen Overlay */
     #title-screen {
       position: fixed;
       inset: 0;
@@ -116,20 +162,14 @@
       pointer-events: none;
     }
 
-    .title-btn-primary {
+    .title-btn-primary,
+    .title-btn-continue,
+    .title-btn-secondary {
       appearance: none;
       -webkit-appearance: none;
-      border: 1.5px solid rgba(255, 255, 255, 0.9);
-      background: linear-gradient(180deg, rgba(255, 248, 236, 0.95), rgba(248, 224, 188, 0.92));
-      color: #4f372a;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      padding: 12px 36px;
-      min-width: 186px;
       border-radius: 999px;
-      box-shadow: 0 8px 24px rgba(55, 35, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       cursor: pointer;
+      transition: transform 0.14s ease;
     }
 
     .title-btn-primary:active,
@@ -138,26 +178,32 @@
       transform: scale(0.96);
     }
 
+    .title-btn-primary {
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      background: linear-gradient(180deg, rgba(255, 248, 236, 0.95), rgba(248, 224, 188, 0.92));
+      color: #4f372a;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      padding: 12px 36px;
+      min-width: 190px;
+      box-shadow: 0 8px 24px rgba(55, 35, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
     .title-btn-continue {
-      appearance: none;
-      -webkit-appearance: none;
       margin-top: 10px;
-      border: 1.5px solid rgba(255, 244, 220, 0.85);
+      border: 1.5px solid rgba(255, 244, 220, 0.88);
       background: linear-gradient(180deg, rgba(255, 232, 186, 0.94), rgba(240, 198, 138, 0.9));
       color: #462e20;
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.16em;
       padding: 11px 32px;
-      min-width: 186px;
-      border-radius: 999px;
+      min-width: 190px;
       box-shadow: 0 6px 20px rgba(55, 35, 24, 0.25);
-      cursor: pointer;
     }
 
     .title-btn-secondary {
-      appearance: none;
-      -webkit-appearance: none;
       margin-top: 10px;
       border: 1px solid rgba(255, 255, 255, 0.65);
       background: rgba(54, 38, 30, 0.46);
@@ -168,9 +214,7 @@
       font-weight: 600;
       letter-spacing: 0.14em;
       padding: 8px 18px;
-      border-radius: 999px;
       box-shadow: 0 4px 14px rgba(35, 24, 18, 0.24);
-      cursor: pointer;
     }
 
     /* Modals */
@@ -222,7 +266,6 @@
       font-family: Georgia, "Times New Roman", serif;
       font-size: 18px;
       font-weight: 600;
-      letter-spacing: 0.03em;
     }
 
     .modal-subtitle {
@@ -272,7 +315,6 @@
       color: #214231;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.06em;
       cursor: pointer;
     }
 
@@ -296,7 +338,6 @@
       color: #8f4139;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.04em;
       cursor: pointer;
     }
 
@@ -366,7 +407,6 @@
       color: #4d3b32;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.06em;
       cursor: pointer;
     }
 
@@ -375,7 +415,7 @@
       border-color: rgba(185, 135, 70, 0.4);
     }
 
-    /* Gameplay HUD & Touch Joystick */
+    /* Top Storybook / Sculpting Prompt Banner & HUD */
     #hud-top {
       position: fixed;
       top: max(14px, env(safe-area-inset-top));
@@ -444,7 +484,6 @@
       color: rgba(255, 252, 246, 0.96);
       font-size: 11.5px;
       font-weight: 600;
-      letter-spacing: 0.02em;
       text-align: center;
       max-width: 88vw;
       opacity: 0;
@@ -505,10 +544,128 @@
       cursor: pointer;
     }
 
+    /* Right-side Orbit & Pinch-to-Zoom Touch Zone */
+    #orbit-zone {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 66%;
+      height: 100%;
+      z-index: 5;
+      touch-action: none;
+      pointer-events: none;
+    }
+
+    /* Bottom-Left Virtual Joystick (Walk + Outer-Rim Run) */
+    #joystick-zone {
+      position: fixed;
+      left: max(20px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      width: 136px;
+      height: 136px;
+      z-index: 20;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    #joystick-zone.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #joystick-base {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.4), rgba(255, 248, 240, 0.15));
+      border: 2px solid rgba(255, 255, 255, 0.62);
+      box-shadow: 0 8px 24px rgba(55, 45, 40, 0.18), inset 0 0 0 14px rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    #joystick-base.active {
+      border-color: rgba(255, 232, 185, 0.92);
+      transform: scale(1.03);
+    }
+
+    #joystick-base.running {
+      border-color: #ffd166;
+      box-shadow: 0 8px 26px rgba(255, 200, 100, 0.34), inset 0 0 0 14px rgba(255, 224, 140, 0.16);
+    }
+
+    #joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fffdf9, #f7dfbe);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 14px rgba(60, 45, 35, 0.28);
+      position: absolute;
+      transform: translate3d(0px, 0px, 0px);
+      pointer-events: none;
+    }
+
+    /* Lower-Right Action Controls (JUMP & HOLD HANDS / INTERACT) */
+    #action-controls {
+      position: fixed;
+      right: max(20px, env(safe-area-inset-right));
+      bottom: max(26px, env(safe-area-inset-bottom));
+      z-index: 21;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    #action-controls.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .touch-action-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 250, 242, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #4b392e;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 12px 18px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(55, 40, 30, 0.2);
+      cursor: pointer;
+    }
+
+    .touch-action-btn:active {
+      transform: scale(0.94);
+    }
+
+    .touch-action-btn.primary {
+      background: linear-gradient(180deg, rgba(255, 240, 206, 0.92), rgba(248, 212, 158, 0.9));
+    }
+
     #chapter-action-bar {
       position: fixed;
-      right: max(18px, env(safe-area-inset-right));
-      bottom: max(28px, env(safe-area-inset-bottom));
+      right: max(20px, env(safe-area-inset-right));
+      bottom: calc(max(26px, env(safe-area-inset-bottom)) + 104px);
       z-index: 20;
       display: flex;
       flex-direction: column;
@@ -543,59 +700,6 @@
       background: linear-gradient(180deg, rgba(255, 235, 188, 0.95), rgba(255, 206, 146, 0.92));
     }
 
-    #joystick-zone {
-      position: fixed;
-      left: max(22px, env(safe-area-inset-left));
-      bottom: max(24px, env(safe-area-inset-bottom));
-      width: 132px;
-      height: 132px;
-      z-index: 20;
-      touch-action: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.45s ease;
-    }
-
-    #joystick-zone.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    #joystick-base {
-      width: 116px;
-      height: 116px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.42), rgba(255, 248, 240, 0.18));
-      border: 2px solid rgba(255, 255, 255, 0.62);
-      box-shadow: 0 8px 24px rgba(55, 45, 40, 0.18), inset 0 2px 8px rgba(255, 255, 255, 0.35);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #joystick-base.active {
-      border-color: rgba(255, 232, 185, 0.92);
-      transform: scale(1.03);
-    }
-
-    #joystick-knob {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fffdf9, #f7dfbe);
-      border: 2px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 4px 14px rgba(60, 45, 35, 0.28);
-      position: absolute;
-      transform: translate3d(0px, 0px, 0px);
-      pointer-events: none;
-    }
-
     #toast-msg {
       position: fixed;
       top: calc(max(14px, env(safe-area-inset-top)) + 68px);
@@ -624,8 +728,14 @@
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+  <div id="orbit-zone" aria-hidden="true"></div>
 
-  <!-- Tree-Trunk Title Screen -->
+  <!-- Genesis Launch Overlay & Glowing Center Spark -->
+  <div id="genesis-overlay">
+    <div id="genesis-spark"></div>
+  </div>
+
+  <!-- Tree-Trunk Title Screen Overlay -->
   <div id="title-screen">
     <div id="title-anchor">
       <h1 id="game-title">WALK WITH HIM</h1>
@@ -658,7 +768,7 @@
     </div>
   </div>
 
-  <!-- Story / Serpent Temptation Dialogue Modal -->
+  <!-- Story / Serpent Dialogue Modal -->
   <div id="story-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card" id="story-card">
       <div class="modal-subtitle" id="story-subtitle">Prologue</div>
@@ -676,7 +786,7 @@
     </div>
   </div>
 
-  <!-- In-Game HUD -->
+  <!-- Top Storybook / Sculpting Prompt Banner -->
   <div id="hud-top">
     <div class="hud-row">
       <div class="title-pill" id="hud-chapter-pill">Chapter 0 • Garden of Eden</div>
@@ -687,7 +797,6 @@
 
   <div id="toast-msg"></div>
 
-  <!-- Eden Beat 1 & 2 Narrative/Touch Bar -->
   <div id="eden-beat-bar">
     <div class="caption-pill" id="eden-caption-text"></div>
     <button class="awaken-btn" id="eden-awaken-btn" style="display:none;">Shape Adam from Earth</button>
@@ -699,6 +808,13 @@
     <button id="return-eden-btn" class="action-pill" style="display:none;">Return to Eden</button>
   </div>
 
+  <!-- Lower-Right JUMP & HOLD HANDS / INTERACT Buttons -->
+  <div id="action-controls">
+    <button id="interact-btn" class="touch-action-btn primary">Hold Hands / Interact</button>
+    <button id="jump-btn" class="touch-action-btn">Jump</button>
+  </div>
+
+  <!-- Bottom-Left Virtual Joystick (Walk + Outer-Rim Run) -->
   <div id="joystick-zone" aria-label="Movement Joystick">
     <div id="joystick-base">
       <div id="joystick-knob"></div>
