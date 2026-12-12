@@ -4574,4 +4574,396 @@
             tmpMove
               .copy(tmpRight)
               .multiplyScalar(moveX)
-              .
+              .```javascript
+addScaledVector(tmpFwd, -moveY);
+            if (tmpMove.lengthSq() > 0.0001) tmpMove.normalize();
+
+            const walkSpeed = (ch.isPlanetoid ? 5.2 : 7.2) * speedMag;
+            const stepDist = walkSpeed * dt;
+
+            if (!ch.isPlanetoid) {
+              let [nx, nz] = clampEdenCoords(
+                pChar.localPos.x + tmpMove.x * stepDist,
+                pChar.localPos.z + tmpMove.z * stepDist
+              );
+              pChar.localPos.x = nx;
+              pChar.localPos.z = nz;
+              const ty = getEdenHeight(nx, nz);
+              pChar.localPos.y += (ty - pChar.localPos.y) * Math.min(1, dt * 16);
+              pChar.facingDir.lerp(tmpMove, Math.min(1, dt * 11)).normalize();
+            } else {
+              tmpPrevUp.copy(pChar.localUp);
+              pChar.localPos.addScaledVector(tmpMove, stepDist);
+              const newDir = pChar.localPos.clone().normalize();
+              const surfR = ch.getSphereRadius(newDir);
+              pChar.localPos.copy(newDir).multiplyScalar(surfR);
+              pChar.localUp.copy(newDir);
+
+              tmpDeltaQ.setFromUnitVectors(tmpPrevUp, newDir);
+              camOrbit.basisQuat.premultiply(tmpDeltaQ);
+              pChar.facingDir.applyQuaternion(tmpDeltaQ);
+              pChar.facingDir.lerp(tmpMove, Math.min(1, dt * 11));
+              pChar.facingDir.addScaledVector(newDir, -pChar.facingDir.dot(newDir)).normalize();
+            }
+
+            animateWalkCycle(pChar, dt, speedMag, elapsed);
+            checkCharacterRiverSplash(pChar, dt, true);
+          } else {
+            animateWalkCycle(pChar, dt, 0, elapsed);
+          }
+          syncCharacterTransform(pChar, ch.centerPos);
+        } else if (gameState === 'playing' && activeChapterId !== 0) {
+          animateWalkCycle(pChar, dt, 0, elapsed);
+          syncCharacterTransform(pChar, ch.centerPos);
+        }
+
+        // Jesus Companion walks gently beside the player in Chapters 1–5 (strictly NEVER in Eden)
+        if (ch.isPlanetoid && jesusCompanion.root.visible) {
+          tmpCompSide.crossVectors(pChar.localUp, pChar.facingDir).normalize();
+          tmpCompDesired
+            .copy(pChar.localUp)
+            .addScaledVector(tmpCompSide, 0.17)
+            .addScaledVector(pChar.facingDir, -0.09)
+            .normalize();
+
+          tmpCompDiff.subVectors(tmpCompDesired, jesusCompanion.localUp);
+          const diffLen = tmpCompDiff.length();
+          if (diffLen > 0.025) {
+            const compPrevUp = tmpPrevUp.copy(jesusCompanion.localUp);
+            const stepFrac = Math.min(1, dt * 4.0);
+            const nextDir = jesusCompanion.localUp
+              .clone()
+              .addScaledVector(tmpCompDiff, stepFrac)
+              .normalize();
+            const cSurfR = ch.getSphereRadius(nextDir);
+            jesusCompanion.localPos.copy(nextDir).multiplyScalar(cSurfR);
+            jesusCompanion.localUp.copy(nextDir);
+
+            tmpDeltaQ.setFromUnitVectors(compPrevUp, nextDir);
+            jesusCompanion.facingDir.applyQuaternion(tmpDeltaQ);
+            jesusCompanion.facingDir.lerp(pChar.facingDir, Math.min(1, dt * 6));
+            jesusCompanion.facingDir.addScaledVector(nextDir, -jesusCompanion.facingDir.dot(nextDir)).normalize();
+
+            const walkRatio = Math.min(1, diffLen * 5.0);
+            animateWalkCycle(jesusCompanion, dt, walkRatio, elapsed);
+            checkCharacterRiverSplash(jesusCompanion, dt, walkRatio > 0.2);
+          } else {
+            jesusCompanion.facingDir.lerp(pChar.facingDir, Math.min(1, dt * 5));
+            jesusCompanion.facingDir
+              .addScaledVector(jesusCompanion.localUp, -jesusCompanion.facingDir.dot(jesusCompanion.localUp))
+              .normalize();
+            animateWalkCycle(jesusCompanion, dt, 0, elapsed);
+          }
+          syncCharacterTransform(jesusCompanion, ch.centerPos);
+        }
+
+        // Objective proximity check
+        if (gameState === 'playing') {
+          const canCheckEdenObj =
+            activeChapterId === 0 && (edenBeat === 'beat3_explore' || edenBeat === 'complete');
+          if (activeChapterId !== 0 || canCheckEdenObj) {
+            const distToObj = !ch.isPlanetoid
+              ? Math.hypot(
+                  pChar.localPos.x - ch.objectiveLocal.x,
+                  pChar.localPos.z - ch.objectiveLocal.z
+                )
+              : pChar.localPos.distanceTo(ch.objectiveLocal);
+
+            if (distToObj <= ch.objectiveTriggerDist) {
+              inspectObjectiveBtnEl.style.display = 'inline-block';
+              if (!objectivePromptedForApproach && (activeChapterId !== 0 || edenBeat === 'beat3_explore')) {
+                objectivePromptedForApproach = true;
+                openChapterStoryModal();
+              }
+            } else {
+              inspectObjectiveBtnEl.style.display = 'none';
+              if (distToObj > ch.objectiveTriggerDist + 1.6) {
+                objectivePromptedForApproach = false;
+              }
+            }
+          } else {
+            inspectObjectiveBtnEl.style.display = 'none';
+          }
+
+          // Continuous automatic saving every 1.5s during gameplay
+          autoSaveTimer += dt;
+          if (autoSaveTimer >= 1.5) {
+            autoSaveTimer = 0;
+            persistProgress();
+          }
+        }
+      }
+
+      function updateParticles(dt, elapsed) {
+        // 1. Drifting falling leaves from Tree of Life canopy
+        if (leavesGroup.visible) {
+          for (let i = 0; i < driftingLeaves.length; i++) {
+            const leaf = driftingLeaves[i];
+            const ud = leaf.userData;
+            ud.y -= ud.fallSpeed * dt;
+            ud.rad += ud.driftOutSpeed * dt;
+            ud.ang += (ud.swirlSpeed + Math.sin(elapsed * 1.4 + ud.phase) * 0.14) * dt;
+
+            const sway = Math.sin(elapsed * 2.1 + ud.phase) * 0.35;
+            leaf.position.set(
+              Math.cos(ud.ang) * ud.rad + sway,
+              ud.y,
+              Math.sin(ud.ang) * ud.rad - sway * 0.6
+            );
+            leaf.rotation.set(
+              elapsed * 1.6 + ud.phase,
+              elapsed * 1.2 + ud.phase,
+              Math.sin(elapsed * 2.0 + ud.phase) * 0.65
+            );
+
+            if (ud.y < -2.0 || ud.rad > 28.5) {
+              resetLeaf(leaf, false);
+            }
+          }
+        }
+
+        // 2. Pooled water footstep splash droplets
+        for (let i = 0; i < splashDropPool.length; i++) {
+          const slot = splashDropPool[i];
+          if (!slot.active) continue;
+          slot.life += dt;
+          if (slot.life >= slot.maxLife) {
+            slot.active = false;
+            slot.mesh.visible = false;
+            continue;
+          }
+          slot.vy -= 9.8 * dt;
+          slot.mesh.position.x += slot.vx * dt;
+          slot.mesh.position.y += slot.vy * dt;
+          slot.mesh.position.z += slot.vz * dt;
+          slot.mat.opacity = 0.92 * (1 - slot.life / slot.maxLife);
+        }
+
+        // 3. Pooled expanding water ripples
+        for (let i = 0; i < splashRipplePool.length; i++) {
+          const rSlot = splashRipplePool[i];
+          if (!rSlot.active) continue;
+          rSlot.life += dt;
+          if (rSlot.life >= rSlot.maxLife) {
+            rSlot.active = false;
+            rSlot.mesh.visible = false;
+            continue;
+          }
+          const k = rSlot.life / rSlot.maxLife;
+          rSlot.mesh.scale.setScalar(1 + k * 2.6);
+          rSlot.mat.opacity = 0.8 * (1 - k);
+        }
+      }
+
+      function updateSheep(dt, elapsed) {
+        if (activeChapterId !== 0) return;
+        for (let i = 0; i < edenSheepList.length; i++) {
+          const sh = edenSheepList[i];
+          sh.timer -= dt;
+          if (sh.splashCooldown > 0) sh.splashCooldown -= dt;
+
+          if (sh.state === 'graze') {
+            sh.headPivot.rotation.x = 0.42 + Math.sin(elapsed * 4.5 + i) * 0.14;
+            sh.legs.forEach((leg) => (leg.rotation.x *= 0.85));
+            sh.bodyGroup.position.y = 0.62;
+
+            if (sh.timer <= 0) {
+              for (let tries = 0; tries < 8; tries++) {
+                const a = Math.random() * Math.PI * 2;
+                const d = 2.5 + Math.random() * 4.5;
+                const tx = sh.homeX + Math.cos(a) * d;
+                const tz = sh.homeZ + Math.sin(a) * d;
+                const r = Math.hypot(tx, tz);
+                const maxR = getEdenRadius(Math.atan2(tz, tx)) - 2.6;
+                if (
+                  r > 5.0 &&
+                  r < maxR &&
+                  Math.hypot(tx - KNOWLEDGE_GROVE_POS.x, tz - KNOWLEDGE_GROVE_POS.z) > 3.2
+                ) {
+                  sh.targetX = tx;
+                  sh.targetZ = tz;
+                  break;
+                }
+              }
+              sh.state = 'walk';
+              sh.timer = 3.0 + Math.random() * 2.5;
+            }
+          } else {
+            const dx = sh.targetX - sh.root.position.x;
+            const dz = sh.targetZ - sh.root.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist < 0.35 || sh.timer <= 0) {
+              sh.state = 'graze';
+              sh.timer = 2.5 + Math.random() * 3.5;
+            } else {
+              const speed = 1.45;
+              sh.root.position.x += (dx / dist) * speed * dt;
+              sh.root.position.z += (dz / dist) * speed * dt;
+              const targetYaw = Math.atan2(dx, dz);
+              sh.root.rotation.y += angleDiff(targetYaw, sh.root.rotation.y) * Math.min(1, dt * 5);
+
+              sh.walkPhase += dt * 7.5;
+              const s = Math.sin(sh.walkPhase) * 0.45;
+              sh.legs[0].rotation.x = s;
+              sh.legs[1].rotation.x = -s;
+              sh.legs[2].rotation.x = -s;
+              sh.legs[3].rotation.x = s;
+              sh.headPivot.rotation.x = 0.08 + Math.sin(sh.walkPhase * 2) * 0.05;
+              sh.bodyGroup.position.y = 0.62 + Math.abs(Math.sin(sh.walkPhase)) * 0.04;
+
+              const sr = Math.hypot(sh.root.position.x, sh.root.position.z);
+              if (
+                sh.splashCooldown <= 0 &&
+                sr > 1.9 &&
+                getEdenNearestStreamDistance(sh.root.position.x, sh.root.position.z) < 1.25
+              ) {
+                sh.splashCooldown = 0.36;
+                spawnWaterFootstepSplash(sh.root.position.x, sh.root.position.y, sh.root.position.z, true);
+              }
+            }
+          }
+          sh.root.position.y = getEdenHeight(sh.root.position.x, sh.root.position.z);
+        }
+      }
+
+      function updateEnvironment(dt, elapsed) {
+        waterTimeUniform.value = elapsed;
+
+        for (let i = 0; i < edenWaterfallMeshes.length; i++) {
+          const wf = edenWaterfallMeshes[i];
+          const pos = wf.geometry.attributes.position;
+          const base = wf.userData.base;
+          const outDir = wf.userData.outDir;
+          for (let k = 0; k < pos.count; k++) {
+            const bx = base[k * 5];
+            const by = base[k * 5 + 1];
+            const bz = base[k * 5 + 2];
+            const v = base[k * 5 + 3];
+            const u = base[k * 5 + 4];
+            const wave = Math.sin(v * 14 - elapsed * 8.5 + u * 5) * 0.16 * v;
+            pos.setXYZ(k, bx + outDir.x * wave, by, bz + outDir.z * wave);
+          }
+          pos.needsUpdate = true;
+        }
+
+        for (let i = 0; i < edenFoamDrops.length; i++) {
+          const f = edenFoamDrops[i];
+          const ud = f.userData;
+          const t = elapsed * ud.speed + ud.phase;
+          const bob = Math.sin(t);
+          const surge = Math.cos(t * 0.85);
+          f.position.set(
+            ud.basePos.x + ud.outDir.x * surge * 0.18,
+            ud.basePos.y + bob * (ud.isRim ? 0.18 : 0.28),
+            ud.basePos.z + ud.outDir.z * surge * 0.18
+          );
+          f.scale.copy(ud.baseScale).multiplyScalar(1 + bob * 0.16);
+          f.rotation.y += dt * 0.6;
+        }
+
+        for (let id = 1; id <= 5; id++) {
+          const pg = planetoidGroups[id];
+          if (!pg) continue;
+          if (activeChapterId === id && gameState !== 'title') {
+            pg.position.y += (pg.userData.baseY - pg.position.y) * Math.min(1, dt * 4);
+          } else {
+            pg.position.y = pg.userData.baseY + Math.sin(elapsed * 0.6 + pg.userData.phase) * 0.55;
+          }
+        }
+
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          const ud = c.userData;
+          ud.orbitAngle += ud.speed * 0.015 * dt;
+          c.position.x = Math.cos(ud.orbitAngle) * ud.dist;
+          c.position.z = Math.sin(ud.orbitAngle) * ud.dist;
+          c.position.y = ud.baseY + Math.sin(elapsed * 0.4 + ud.phase) * 0.45;
+        }
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function updateCamera(dt, elapsed) {
+        if (gameState === 'title') {
+          getTitleCameraPose(titleCamPos, titleCamLook);
+          camera.up.set(0, 1, 0);
+          camera.position.set(
+            titleCamPos.x + Math.sin(elapsed * 0.22) * 1.2,
+            titleCamPos.y + Math.sin(elapsed * 0.31) * 0.35,
+            titleCamPos.z
+          );
+          camera.lookAt(titleCamLook);
+          alignTitleOverTreeTrunk();
+          return;
+        }
+
+        if (gameState === 'transition' && camSweep.active) {
+          camSweep.progress = Math.min(1, camSweep.progress + dt / camSweep.duration);
+          const k = easeInOutCubic(camSweep.progress);
+
+          const arcBoost = activeChapterId !== 0 ? Math.sin(k * Math.PI) * 8.5 : 0;
+          camera.position.lerpVectors(camSweep.startPos, camSweep.endPos, k);
+          camera.position.y += arcBoost;
+
+          camSweep.curLook.lerpVectors(camSweep.startLook, camSweep.endLook, k);
+          camSweep.curUp.lerpVectors(camSweep.startUp, camSweep.endUp, k).normalize();
+          camera.up.copy(camSweep.curUp);
+          camera.lookAt(camSweep.curLook);
+
+          if (camSweep.progress >= 1) {
+            camSweep.active = false;
+            gameState = 'playing';
+            if (camSweep.onComplete) {
+              const fn = camSweep.onComplete;
+              camSweep.onComplete = null;
+              fn();
+            }
+          }
+          return;
+        }
+
+        const smooth = Math.min(1, dt * 11);
+        camOrbit.yaw += (camOrbit.targetYaw - camOrbit.yaw) * smooth;
+        camOrbit.pitch += (camOrbit.targetPitch - camOrbit.pitch) * smooth;
+        camOrbit.smoothUp.lerp(activePlayerChar.localUp, Math.min(1, dt * 8)).normalize();
+
+        const focusTarget =
+          activeChapterId === 0 && edenBeat.startsWith('beat1')
+            ? tmpLook.set(
+                EDEN_GLADE_POS.x,
+                getEdenHeight(EDEN_GLADE_POS.x, EDEN_GLADE_POS.z) + 1.15,
+                EDEN_GLADE_POS.z
+              )
+            : tmpLook.copy(activePlayerChar.root.position).addScaledVector(camOrbit.smoothUp, 1.45);
+
+        camOrbit.smoothLookAt.lerp(focusTarget, Math.min(1, dt * 10));
+
+        computeBehindPlayerPose(tmpPos, tmpLook, tmpUp);
+        camera.up.copy(camOrbit.smoothUp);
+        camera.position.copy(tmpPos);
+        camera.lookAt(camOrbit.smoothLookAt);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        updateEdenStoryBeats(dt, elapsed);
+        updateControlledPlayer(dt, elapsed);
+        updateParticles(dt, elapsed);
+        updateSheep(dt, elapsed);
+        updateEnvironment(dt, elapsed);
+        updateCamera(dt, elapsed);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
