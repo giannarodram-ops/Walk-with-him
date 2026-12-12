@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Walk With Him" />
-  <meta name="theme-color" content="#8ecaff" />
+  <meta name="theme-color" content="#17142e" />
   <title>Walk With Him</title>
 
   <script>
@@ -33,11 +33,11 @@
 
   <link
     rel="apple-touch-icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%238ecaff'/%3E%3Cstop offset='1' stop-color='%23ffe6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 128 V76 M90 92 L72 76 M90 88 L108 72' stroke='%237d533d' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='90' cy='58' r='26' fill='%23ffd166'/%3E%3Ccircle cx='68' cy='68' r='20' fill='%23ff9e74'/%3E%3Ccircle cx='112' cy='68' r='20' fill='%23ff85a1'/%3E%3Cellipse cx='90' cy='132' rx='44' ry='14' fill='%2395e3b4'/%3E%3C/svg%3E"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2317142e'/%3E%3Cstop offset='1' stop-color='%23433563'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 128 V76 M90 92 L72 76 M90 88 L108 72' stroke='%237d533d' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='90' cy='58' r='26' fill='%23ffd166'/%3E%3Ccircle cx='68' cy='68' r='20' fill='%23ff9e74'/%3E%3Ccircle cx='112' cy='68' r='20' fill='%23ff85a1'/%3E%3Cellipse cx='90' cy='132' rx='44' ry='14' fill='%237ec89b'/%3E%3C/svg%3E"
   />
   <link
     rel="manifest"
-    href='data:application/manifest+json,{"name":"Walk%20With%20Him","short_name":"Walk%20With%20Him","start_url":".","display":"standalone","orientation":"any","background_color":"#b8e1ff","theme_color":"#8ecaff","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2742%27 fill=%27%238ecaff%27/%3E%3Ccircle cx=%2796%27 cy=%2772%27 r=%2736%27 fill=%27%23ffd166%27/%3E%3Crect x=%2788%27 y=%2794%27 width=%2716%27 height=%2752%27 rx=%278%27 fill=%27%237d533d%27/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'
+    href='data:application/manifest+json,{"name":"Walk%20With%20Him","short_name":"Walk%20With%20Him","start_url":".","display":"standalone","orientation":"any","background_color":"#17142e","theme_color":"#17142e","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2742%27 fill=%27%2317142e%27/%3E%3Ccircle cx=%2796%27 cy=%2772%27 r=%2736%27 fill=%27%23ffd166%27/%3E%3Crect x=%2788%27 y=%2794%27 width=%2716%27 height=%2752%27 rx=%278%27 fill=%27%237d533d%27/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'
   />
 
   <style>
@@ -55,7 +55,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #b8e1ff;
+      background: #17142e;
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
     }
@@ -81,12 +81,12 @@
 
     #game-canvas {
       display: block;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100vh;
       touch-action: none;
     }
 
-    /* Black Genesis Launch Overlay & Center Glowing Spark */
+    /* Black Genesis Launch Overlay & Glowing Spark */
     #genesis-overlay {
       position: fixed;
       inset: 0;
@@ -109,7 +109,7 @@
       width: 24px;
       height: 24px;
       border-radius: 50%;
-      background: radial-gradient(circle, #ffffff 0%, #ffe8b0 42%, rgba(255, 209, 102, 0) 75%);
+      background: radial-gradient(circle, #ffffff 0%, #ffd166 34%, #ff85a1 64%, rgba(56, 207, 255, 0) 80%);
       box-shadow: 0 0 36px 14px rgba(255, 232, 175, 0.65), 0 0 84px 28px rgba(255, 198, 130, 0.35);
       transform: scale(1);
       transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
@@ -120,19 +120,18 @@
       opacity: 0;
     }
 
-    /* Tree-Trunk Title Screen Overlay */
+    /* Title Screen Overlay (Initially opacity: 0 until Big Bang finishes) */
     #title-screen {
       position: fixed;
       inset: 0;
       z-index: 30;
-      pointer-events: none;
-      opacity: 1;
-      transition: opacity 0.65s ease;
-    }
-
-    #title-screen.hidden {
       opacity: 0;
       pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    #title-screen.visible {
+      opacity: 1;
     }
 
     #title-anchor {
@@ -145,6 +144,10 @@
       align-items: center;
       text-align: center;
       width: min(92vw, 440px);
+      pointer-events: none;
+    }
+
+    #title-screen.visible #title-anchor {
       pointer-events: auto;
     }
 
@@ -157,7 +160,7 @@
       letter-spacing: 0.16em;
       line-height: 1.15;
       text-transform: uppercase;
-      text-shadow: 0 2px 12px rgba(48, 28, 18, 0.72), 0 4px 26px rgba(48, 28, 18, 0.52);
+      text-shadow: 0 2px 12px rgba(24, 16, 28, 0.78), 0 4px 26px rgba(24, 16, 28, 0.58);
       white-space: nowrap;
       pointer-events: none;
     }
@@ -187,7 +190,7 @@
       letter-spacing: 0.18em;
       padding: 12px 36px;
       min-width: 190px;
-      box-shadow: 0 8px 24px rgba(55, 35, 24, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      box-shadow: 0 8px 24px rgba(18, 12, 24, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
 
     .title-btn-continue {
@@ -200,13 +203,13 @@
       letter-spacing: 0.16em;
       padding: 11px 32px;
       min-width: 190px;
-      box-shadow: 0 6px 20px rgba(55, 35, 24, 0.25);
+      box-shadow: 0 6px 20px rgba(18, 12, 24, 0.3);
     }
 
     .title-btn-secondary {
       margin-top: 10px;
       border: 1px solid rgba(255, 255, 255, 0.65);
-      background: rgba(54, 38, 30, 0.46);
+      background: rgba(34, 26, 46, 0.56);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       color: rgba(255, 252, 247, 0.96);
@@ -214,10 +217,10 @@
       font-weight: 600;
       letter-spacing: 0.14em;
       padding: 8px 18px;
-      box-shadow: 0 4px 14px rgba(35, 24, 18, 0.24);
+      box-shadow: 0 4px 14px rgba(18, 12, 24, 0.3);
     }
 
-    /* Modals */
+    /* Settings / Sound Panel */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -225,12 +228,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(24, 20, 30, 0.44);
+      background: rgba(16, 14, 26, 0.5);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.28s ease;
+      transition: opacity 0.25s ease;
       padding: 20px;
     }
 
@@ -240,26 +243,20 @@
     }
 
     .modal-card {
-      width: min(92vw, 390px);
+      width: min(90vw, 340px);
       border-radius: 24px;
       padding: 22px 22px 20px;
       background: rgba(255, 251, 245, 0.95);
       border: 1px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 20px 50px rgba(38, 28, 22, 0.3);
+      box-shadow: 0 20px 50px rgba(16, 12, 26, 0.38);
       color: #463730;
-    }
-
-    .modal-card.somber {
-      background: rgba(34, 28, 46, 0.94);
-      border-color: rgba(168, 140, 190, 0.35);
-      color: #f4ecf8;
     }
 
     .modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .modal-title {
@@ -268,26 +265,13 @@
       font-weight: 600;
     }
 
-    .modal-subtitle {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: #9b765f;
-      margin-bottom: 4px;
-    }
-
-    .modal-card.somber .modal-subtitle {
-      color: #d6a4be;
-    }
-
     .close-btn {
       width: 32px;
       height: 32px;
       border-radius: 50%;
       border: none;
       background: rgba(90, 70, 60, 0.1);
-      color: inherit;
+      color: #463730;
       font-size: 18px;
       font-weight: 600;
       cursor: pointer;
@@ -341,120 +325,39 @@
       cursor: pointer;
     }
 
-    .story-body {
-      font-family: Georgia, "Palatino Linotype", serif;
-      font-size: 15px;
-      line-height: 1.58;
-      margin: 8px 0 14px;
-    }
-
-    .story-scripture {
-      font-size: 12px;
-      font-style: italic;
-      opacity: 0.78;
-      margin-bottom: 16px;
-    }
-
-    .choice-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-top: 8px;
-    }
-
-    .choice-btn {
-      width: 100%;
-      text-align: left;
-      padding: 11px 15px;
-      border-radius: 14px;
-      border: 1px solid rgba(120, 90, 70, 0.22);
-      background: rgba(246, 237, 224, 0.92);
-      color: #46352d;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 13.5px;
-      line-height: 1.38;
-      cursor: pointer;
-    }
-
-    .choice-btn.tempt {
-      background: linear-gradient(180deg, #fae0dc, #f1c6c2);
-      border-color: rgba(168, 56, 72, 0.35);
-      color: #5e1d27;
-      font-weight: 600;
-    }
-
-    .choice-btn.somber-btn {
-      background: linear-gradient(180deg, #624e7e, #4a3a64);
-      border-color: rgba(210, 180, 235, 0.38);
-      color: #fff6fc;
-      text-align: center;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-    }
-
-    .story-actions {
-      display: flex;
-      gap: 10px;
-      justify-content: flex-end;
-    }
-
-    .story-btn {
-      padding: 10px 18px;
-      border-radius: 999px;
-      border: 1px solid rgba(120, 90, 70, 0.2);
-      background: rgba(245, 236, 224, 0.9);
-      color: #4d3b32;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .story-btn.primary {
-      background: linear-gradient(180deg, #fae2b4, #eec486);
-      border-color: rgba(185, 135, 70, 0.4);
-    }
-
-    /* Top Storybook / Sculpting Prompt Banner & HUD */
+    /* Minimal Top HUD */
     #hud-top {
       position: fixed;
       top: max(14px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       z-index: 15;
-      pointer-events: none;
       opacity: 0;
+      pointer-events: none;
       transition: opacity 0.55s ease;
     }
 
     #hud-top.visible {
       opacity: 1;
-    }
-
-    .hud-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
       pointer-events: auto;
     }
 
     .title-pill {
       padding: 7px 16px;
       border-radius: 999px;
-      background: rgba(255, 250, 244, 0.68);
+      background: rgba(255, 250, 244, 0.65);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      color: #4b3d38;
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      color: #3d312c;
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      box-shadow: 0 4px 18px rgba(70, 55, 45, 0.12);
+      box-shadow: 0 4px 18px rgba(18, 14, 28, 0.18);
       white-space: nowrap;
     }
 
@@ -462,98 +365,76 @@
       width: 34px;
       height: 34px;
       border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      background: rgba(255, 250, 244, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      background: rgba(255, 250, 244, 0.65);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      color: #4b3d38;
+      color: #3d312c;
       font-size: 15px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 14px rgba(70, 55, 45, 0.12);
+      box-shadow: 0 4px 14px rgba(18, 14, 28, 0.18);
       cursor: pointer;
     }
 
-    #eden-prompt-pill {
-      padding: 7px 16px;
-      border-radius: 999px;
-      background: rgba(45, 38, 34, 0.58);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: rgba(255, 252, 246, 0.96);
-      font-size: 11.5px;
-      font-weight: 600;
-      text-align: center;
-      max-width: 88vw;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.4s ease;
-    }
-
-    #eden-prompt-pill.visible {
-      opacity: 1;
-    }
-
-    #eden-beat-bar {
+    /* Rectangular Tactile Fill Meter (#action-meter) */
+    #action-meter {
       position: fixed;
-      bottom: max(32px, env(safe-area-inset-bottom));
       left: 50%;
+      bottom: calc(max(30px, env(safe-area-inset-bottom)) + 56px);
       transform: translateX(-50%);
-      z-index: 22;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      width: min(90vw, 400px);
-      pointer-events: none;
+      width: 180px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      border-radius: 4px;
+      background: rgba(20, 16, 30, 0.38);
+      overflow: hidden;
+      z-index: 24;
       opacity: 0;
-      transition: opacity 0.45s ease;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
     }
 
-    #eden-beat-bar.visible {
+    #action-meter.visible {
       opacity: 1;
     }
 
-    .caption-pill {
-      padding: 10px 18px;
-      border-radius: 18px;
-      background: rgba(38, 30, 28, 0.62);
+    #action-meter-fill {
+      width: 0%;
+      height: 100%;
+      background: #ffd166;
+      transition: width 0.06s linear;
+    }
+
+    /* Clean Controller-Only Hint Bar (#control-hint) */
+    #control-hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(22, 18, 36, 0.56);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #fffaf2;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 13.5px;
-      line-height: 1.45;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      font-family: Georgia, "SF Pro Rounded", "Segoe UI", serif;
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.3;
       text-align: center;
-    }
-
-    .awaken-btn {
-      pointer-events: auto;
-      padding: 12px 26px;
-      border-radius: 999px;
-      border: 1.5px solid rgba(255, 255, 255, 0.9);
-      background: linear-gradient(180deg, rgba(255, 246, 228, 0.95), rgba(242, 212, 166, 0.92));
-      color: #4b3426;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      box-shadow: 0 8px 24px rgba(45, 30, 20, 0.28);
-      cursor: pointer;
-    }
-
-    /* Right-side Orbit & Pinch-to-Zoom Touch Zone */
-    #orbit-zone {
-      position: fixed;
-      top: 0;
-      right: 0;
-      width: 66%;
-      height: 100%;
-      z-index: 5;
-      touch-action: none;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      max-width: min(92vw, 560px);
+      z-index: 23;
+      opacity: 0;
       pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+
+    #control-hint.visible {
+      opacity: 1;
     }
 
     /* Bottom-Left Virtual Joystick (Walk + Outer-Rim Run) */
@@ -582,9 +463,9 @@
       width: 120px;
       height: 120px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.4), rgba(255, 248, 240, 0.15));
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.36), rgba(255, 248, 240, 0.14));
       border: 2px solid rgba(255, 255, 255, 0.62);
-      box-shadow: 0 8px 24px rgba(55, 45, 40, 0.18), inset 0 0 0 14px rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 24px rgba(16, 12, 24, 0.25), inset 0 0 0 14px rgba(255, 255, 255, 0.08);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       position: relative;
@@ -610,132 +491,22 @@
       border-radius: 50%;
       background: radial-gradient(circle at 35% 30%, #fffdf9, #f7dfbe);
       border: 2px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 4px 14px rgba(60, 45, 35, 0.28);
+      box-shadow: 0 4px 14px rgba(30, 20, 18, 0.32);
       position: absolute;
       transform: translate3d(0px, 0px, 0px);
       pointer-events: none;
-    }
-
-    /* Lower-Right Action Controls (JUMP & HOLD HANDS / INTERACT) */
-    #action-controls {
-      position: fixed;
-      right: max(20px, env(safe-area-inset-right));
-      bottom: max(26px, env(safe-area-inset-bottom));
-      z-index: 21;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 10px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.45s ease;
-    }
-
-    #action-controls.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .touch-action-btn {
-      appearance: none;
-      -webkit-appearance: none;
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
-      background: rgba(255, 250, 242, 0.78);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: #4b392e;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      padding: 12px 18px;
-      border-radius: 999px;
-      box-shadow: 0 6px 20px rgba(55, 40, 30, 0.2);
-      cursor: pointer;
-    }
-
-    .touch-action-btn:active {
-      transform: scale(0.94);
-    }
-
-    .touch-action-btn.primary {
-      background: linear-gradient(180deg, rgba(255, 240, 206, 0.92), rgba(248, 212, 158, 0.9));
-    }
-
-    #chapter-action-bar {
-      position: fixed;
-      right: max(20px, env(safe-area-inset-right));
-      bottom: calc(max(26px, env(safe-area-inset-bottom)) + 104px);
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.45s ease;
-    }
-
-    #chapter-action-bar.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .action-pill {
-      padding: 10px 16px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      background: rgba(255, 249, 238, 0.86);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: #4b3a32;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      box-shadow: 0 6px 20px rgba(55, 40, 30, 0.18);
-      cursor: pointer;
-    }
-
-    .action-pill.primary {
-      background: linear-gradient(180deg, rgba(255, 235, 188, 0.95), rgba(255, 206, 146, 0.92));
-    }
-
-    #toast-msg {
-      position: fixed;
-      top: calc(max(14px, env(safe-area-inset-top)) + 68px);
-      left: 50%;
-      transform: translateX(-50%) translateY(-6px);
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: rgba(45, 36, 32, 0.74);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #fffaf2;
-      font-size: 12px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      z-index: 25;
-      white-space: nowrap;
-      transition: opacity 0.3s ease, transform 0.3s ease;
-    }
-
-    #toast-msg.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0px);
     }
   </style>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
-  <div id="orbit-zone" aria-hidden="true"></div>
 
-  <!-- Genesis Launch Overlay & Glowing Center Spark -->
+  <!-- Black Launch Overlay & Spark -->
   <div id="genesis-overlay">
     <div id="genesis-spark"></div>
   </div>
 
-  <!-- Tree-Trunk Title Screen Overlay -->
+  <!-- Title Overlay (Opacity 0 until Big Bang finishes) -->
   <div id="title-screen">
     <div id="title-anchor">
       <h1 id="game-title">WALK WITH HIM</h1>
@@ -745,7 +516,7 @@
     </div>
   </div>
 
-  <!-- Settings / Sound Modal -->
+  <!-- Settings / Sound Panel -->
   <div id="settings-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card">
       <div class="modal-header">
@@ -760,61 +531,25 @@
         <span>Volume</span>
         <input id="volume-slider" type="range" min="0" max="100" value="65" />
       </div>
-      <div class="setting-row" style="font-size:12px; color:#746158;">
-        <span>Story Progress</span>
-        <span id="settings-progress-label">New Journey</span>
-      </div>
-      <button id="reset-progress-btn" class="reset-btn">Reset Story Progress</button>
+      <button id="reset-progress-btn" class="reset-btn">Reset Saved Progress</button>
     </div>
   </div>
 
-  <!-- Story / Serpent Dialogue Modal -->
-  <div id="story-modal" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card" id="story-card">
-      <div class="modal-subtitle" id="story-subtitle">Prologue</div>
-      <div class="modal-header" style="margin-bottom:8px;">
-        <div class="modal-title" id="story-title">The Garden of Eden</div>
-        <button id="close-story-btn" class="close-btn" aria-label="Close">×</button>
-      </div>
-      <p class="story-body" id="story-body"></p>
-      <div class="story-scripture" id="story-scripture"></div>
-      <div class="choice-stack" id="story-choices" style="display:none;"></div>
-      <div class="story-actions" id="story-default-actions">
-        <button id="story-stay-btn" class="story-btn">Explore</button>
-        <button id="story-advance-btn" class="story-btn primary">Continue</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Top Storybook / Sculpting Prompt Banner -->
+  <!-- Minimal Top HUD -->
   <div id="hud-top">
-    <div class="hud-row">
-      <div class="title-pill" id="hud-chapter-pill">Chapter 0 • Garden of Eden</div>
-      <button id="hud-sound-btn" class="hud-icon-btn" aria-label="Sound Settings">♫</button>
-    </div>
-    <div id="eden-prompt-pill"></div>
+    <div class="title-pill" id="hud-chapter-pill">Garden of Eden</div>
+    <button id="hud-sound-btn" class="hud-icon-btn" aria-label="Sound Settings">♫</button>
   </div>
 
-  <div id="toast-msg"></div>
-
-  <div id="eden-beat-bar">
-    <div class="caption-pill" id="eden-caption-text"></div>
-    <button class="awaken-btn" id="eden-awaken-btn" style="display:none;">Shape Adam from Earth</button>
+  <!-- Tactile Rectangular Fill Meter -->
+  <div id="action-meter">
+    <div id="action-meter-fill"></div>
   </div>
 
-  <div id="chapter-action-bar">
-    <button id="inspect-objective-btn" class="action-pill primary" style="display:none;">Inspect</button>
-    <button id="visit-chapter-btn" class="action-pill primary" style="display:none;">Travel to Chapter 1</button>
-    <button id="return-eden-btn" class="action-pill" style="display:none;">Return to Eden</button>
-  </div>
+  <!-- Clean Controller-Only Hint Bar -->
+  <div id="control-hint"></div>
 
-  <!-- Lower-Right JUMP & HOLD HANDS / INTERACT Buttons -->
-  <div id="action-controls">
-    <button id="interact-btn" class="touch-action-btn primary">Hold Hands / Interact</button>
-    <button id="jump-btn" class="touch-action-btn">Jump</button>
-  </div>
-
-  <!-- Bottom-Left Virtual Joystick (Walk + Outer-Rim Run) -->
+  <!-- Bottom-Left Virtual Joystick -->
   <div id="joystick-zone" aria-label="Movement Joystick">
     <div id="joystick-base">
       <div id="joystick-knob"></div>
