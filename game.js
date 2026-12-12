@@ -1,7 +1,6 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let crimsonFruits = new Array();
   const K_PROG = 'storyProgress', K_DONE = 'storyCompleted', K_SAVE = 'walkWithHim_save', K_MUTE = 'walkWithHim_muted', K_VOL = 'walkWithHim_volume';
   const readSave = () => { try { return JSON.parse(localStorage.getItem(K_SAVE) || 'null'); } catch (e) { return null; } };
   const initSave = readSave();
@@ -243,7 +242,7 @@
   };
 
   /* Build Eden (Two Trees Only, Stepping Stones, Sims-Style Overlook Marker, Segmented Serpent) */
-  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = [], crimsonFruits = [];
+  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = [], window.crimsonFruits = [];
   let edenGroup, tolGroup, tokGroup = null, clayMound = null, clayHit = null, ribMesh = null, gladeMarker = null;
 
   function makeChapTree(tr, ca, sc = 1, lockList = null) {
