@@ -242,7 +242,7 @@
   };
 
   /* Build Eden (Two Trees Only, Stepping Stones, Sims-Style Overlook Marker, Segmented Serpent) */
-  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = [], window.crimsonFruits = [];
+  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = []; window.crimsonFruits = [];
   let edenGroup, tolGroup, tokGroup = null, clayMound = null, clayHit = null, ribMesh = null, gladeMarker = null;
 
   function makeChapTree(tr, ca, sc = 1, lockList = null) {
