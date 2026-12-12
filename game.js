@@ -242,8 +242,8 @@
   };
 
   /* Build Eden (Two Trees Only, Stepping Stones, Sims-Style Overlook Marker, Segmented Serpent) */
-  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = [];
-  let edenGroup, tolGroup, tokGroup = null, clayMound = null, clayHit = null, ribMesh = null, gladeMarker = null, bigBangOrb = null;
+  const wfMeshes = [], foamDrops = [], planetGrps = [], skyHits = [], serpentSegs = [], crimsonFruits = [];
+  let edenGroup, tolGroup, tokGroup = null, clayMound = null, clayHit = null, ribMesh = null, gladeMarker = null;
 
   function makeChapTree(tr, ca, sc = 1, lockList = null) {
     const g = new THREE.Group(), bm = mat(tr, 0.9), lx = (Math.random() - 0.5) * 0.8, lz = (Math.random() - 0.5) * 0.8;
@@ -280,7 +280,6 @@
     ribMesh = new THREE.Mesh(tube([new THREE.Vector3(-0.22, 0.1, 0), new THREE.Vector3(0.06, 0.24, 0.14), new THREE.Vector3(0.28, 0.05, 0.04)], 8, 5, 0.05, 0.035), mat(0xfff4d6, 0.3, { emissive: 0xffd27a, emissiveIntensity: 0.78 }));
     ribMesh.visible = false; eg.add(ribMesh);
 
-    /* Sims-Style Floating Translucent Diamond & Ground Ring Marker on Overlook */
     gladeMarker = new THREE.Group();
     const my = edenY(MEADOW.x, MEADOW.z);
     gladeMarker.position.set(MEADOW.x, my + 0.12, MEADOW.z);
@@ -289,7 +288,6 @@
     const mRing = new THREE.Mesh(new THREE.RingBufferGeometry(1.35, 1.65, 24).rotateX(-1.5708), new THREE.MeshBasicMaterial({ color: 0x7effd8, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
     gladeMarker.add(plumbob, mRing); gladeMarker.userData = { pb: plumbob }; gladeMarker.visible = false; eg.add(gladeMarker);
 
-    /* Tree 1: Central Tree of Life */
     const tol = tolGroup = new THREE.Group(), bm = mat(0x7d533d, 0.9); tol.position.set(0, edenY(0, 0) - 0.4, 0);
     for (let s = 0; s < 4; s++) {
       const ba = s * 1.5708 + 0.35, pts = [];
@@ -308,7 +306,6 @@
     }
     eg.add(tol);
 
-    /* 4 Shallow Turquoise Rivers, Cliff-Edge Foam & Stepping-Stones */
     const fGeo = new THREE.IcosahedronBufferGeometry(0.95, 1), fMat = mat(0xffffff, 0.5, { emissive: 0xe6faff, emissiveIntensity: 0.32 });
     const stGeo = new THREE.IcosahedronBufferGeometry(0.62, 1), stMat = mat(0x748573, 0.9);
     RIVERS.forEach((ba, ri) => {
@@ -325,7 +322,6 @@
       for (let fi = 0; fi < 10; fi++) { const rim = fi < 7, vf = rim ? (fi % 3) * 0.025 : 0.14 + (fi - 7) * 0.08, ao = Math.sin(Math.min(1, vf * 2.2) * 1.57) * 2.1 + vf, fm = new THREE.Mesh(fGeo, fMat), sc = rim ? 1.05 + Math.random() * 0.5 : 0.85 + Math.random() * 0.4, lat = ((fi % 5) - 2) * 0.72 + (Math.random() - 0.5) * 0.35; fm.position.set(out.x + od.x * (ao + (rim ? 0.1 : 0.45)) + os.x * lat, out.y - Math.pow(vf, 1.32) * wH + (rim ? 0.38 : 0.15), out.z + od.z * (ao + (rim ? 0.1 : 0.45)) + os.z * lat); fm.scale.set(sc * 1.25, sc * 0.85, sc * 1.2); fm.rotation.set(fi, fi * 0.7, 0); fm.userData = { bp: fm.position.clone(), od: od.clone(), rim, ph: Math.random() * 6.28, sp: rim ? 2.5 + Math.random() : 3 + Math.random(), bs: fm.scale.clone() }; eg.add(fm); foamDrops.push(fm); }
     });
 
-    /* Tree 2: Eastern Tree of Knowledge + Fruit + Segmented Coiling Serpent */
     const gg = new THREE.Group(), ky = edenY(GROVE.x, GROVE.z), db = mat(0x33201e, 0.92), fAnch = []; gg.position.set(GROVE.x, ky - 0.15, GROVE.z);
     for (let s = 0; s < 3; s++) {
       const a = (s / 3) * 6.28, pts = []; for (let k = 0; k <= 7; k++) { const t = k / 7, r = k ? 0.72 * (1 - t) + 0.25 : 1.45, tw = a + t * 4.55; pts.push(new THREE.Vector3(Math.cos(tw) * r, k ? t * 5.6 : -0.35, Math.sin(tw) * r)); }
@@ -337,19 +333,18 @@
     for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28, r0 = i % 2 === 0, sc = r0 ? 1.75 : 1.45, m = new THREE.Mesh(kpg, km[i % 5]); m.position.set(Math.cos(a) * (r0 ? 1.55 : 2.75), r0 ? 6.9 : 5.7, Math.sin(a) * (r0 ? 1.55 : 2.75)); m.scale.set(sc * 1.15, sc * 0.85, sc); m.rotation.set(i, i * 0.7, 0); m.castShadow = true; gg.add(m); }
     const fg = new THREE.SphereBufferGeometry(0.28, 12, 10), fRed = mat(0xdc1c3b, 0.14, { metalness: 0.08, flatShading: false }), fAmb = mat(0xffb62e, 0.14, { metalness: 0.08, flatShading: false }), flf = mat(0x267d4b, 0.75);
     const makeFruit = amb => { const grp = new THREE.Group(), orb = new THREE.Mesh(fg, amb ? fAmb : fRed), lf = new THREE.Mesh(new THREE.ConeBufferGeometry(0.09, 0.2, 4), flf); orb.scale.set(1, 1.12, 1); orb.castShadow = true; lf.position.set(0.08, 0.34, 0); lf.rotation.z = -0.9; grp.add(orb, lf); return grp; };
-    crimsonFruits = []; fAnch.forEach((p, i) => { const amb = i % 3 === 1, f = makeFruit(amb); f.position.copy(p); gg.add(f); if (!amb) crimsonFruits.push(f); });
+    fAnch.forEach((p, i) => { const amb = i % 3 === 1, f = makeFruit(amb); f.position.copy(p); gg.add(f); if (!amb) crimsonFruits.push(f); });
+    [[-1.55, 1.45, false, 0.4], [1.65, 1.25, true, 0.9]].forEach(([fx, fz, amb, t]) => { const f = makeFruit(amb); f.position.set(fx, edenY(GROVE.x + fx, GROVE.z + fz) - ky + 0.36, fz); f.rotation.set(t, t * 1.4, t * 0.6); gg.add(f); });
 
-    /* 24-Segment Emerald & Gold Serpent that physically slithers/uncoils down the trunk */
     const sMatE = mat(0x1b7346, 0.4, { metalness: 0.2 }), sMatG = mat(0xe0b443, 0.35, { metalness: 0.28 }), segG = new THREE.IcosahedronBufferGeometry(0.14, 1);
     for (let i = 0; i < 24; i++) {
       const m = new THREE.Mesh(segG, i % 3 === 1 ? sMatG : sMatE), sc = i === 0 ? 1.4 : 1.0 - (i / 24) * 0.65;
       m.scale.set(sc * (i === 0 ? 1.3 : 1), sc * (i === 0 ? 0.7 : 1), sc * (i === 0 ? 1.6 : 1));
-      if (i === 0) { [-0.08, 0.08].forEach(ex => { const e = new THREE.Mesh(new THREE.SphereBufferGeometry(0.035, 5, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); e.position.set(ex, 0.06, 0.1); m.add(e); }); }
+      if (i === 0) [-0.08, 0.08].forEach(ex => { const e = new THREE.Mesh(new THREE.SphereBufferGeometry(0.035, 5, 5), new THREE.MeshBasicMaterial({ color: 0xffe066 })); e.position.set(ex, 0.06, 0.1); m.add(e); });
       gg.add(m); serpentSegs.push(m);
     }
     gg.userData.uncoil = 0; gg.visible = false; eg.add(gg); tokGroup = gg;
 
-    /* Lush Ferns, Bushes & Wildflowers */
     const dm = new THREE.Object3D();
     const spot = (r0, r1, av = 2.0) => { for (let t = 0; t < 14; t++) { const a = Math.random() * 6.28, mR = Math.min(r1, edenR(a) - 1.6), r = r0 + Math.sqrt(Math.random()) * Math.max(0.5, mR - r0), x = Math.cos(a) * r, z = Math.sin(a) * r; if (streamDist(x, z) >= av && Math.hypot(x - GROVE.x, z - GROVE.z) >= 2.8 && Math.hypot(x - GLADE.x, z - GLADE.z) >= 2.4) return { x, y: edenY(x, z), z }; } return null; };
     const fSpots = []; for (let i = 0; i < 68; i++) { const s = spot(3.8, 22, 1.85); if (s) fSpots.push(s); }
@@ -402,7 +397,6 @@
 
     const makeLimb = (r0, r1, len, m) => { const g = new THREE.CylinderBufferGeometry(r0, r1, len, 7); g.translate(0, -len * 0.5, 0); const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; return mesh; };
     const hipW = slender ? 0.11 : 0.13, shW = slender ? 0.24 : 0.28;
-
     const lHip = new THREE.Group(), rHip = new THREE.Group(); lHip.position.set(-hipW, 0.58, 0); rHip.position.set(hipW, 0.58, 0);
     const lKnee = new THREE.Group(), rKnee = new THREE.Group(); lKnee.position.y = rKnee.position.y = -0.29;
     lHip.add(makeLimb(0.085, 0.07, 0.29, sk), lKnee); rHip.add(makeLimb(0.085, 0.07, 0.29, sk), rKnee);
@@ -414,8 +408,7 @@
     const lSh = new THREE.Group(), rSh = new THREE.Group(); lSh.position.set(-shW, 1.24, 0); rSh.position.set(shW, 1.24, 0);
     const lEl = new THREE.Group(), rEl = new THREE.Group(); lEl.position.y = rEl.position.y = -0.25;
     lSh.add(makeLimb(0.065, 0.055, 0.25, sk), lEl); rSh.add(makeLimb(0.065, 0.055, 0.25, sk), rEl);
-    const lHand = makeLimb(0.054, 0.042, 0.25, sk), rHand = makeLimb(0.054, 0.042, 0.25, sk);
-    lEl.add(lHand); rEl.add(rHand);
+    lEl.add(makeLimb(0.054, 0.042, 0.25, sk)); rEl.add(makeLimb(0.054, 0.042, 0.25, sk));
 
     const hg = new THREE.Group(); hg.position.y = 1.54;
     const hm = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.24, 1), sk); hm.castShadow = true; hg.add(hm);
@@ -440,7 +433,7 @@
     mouth.position.set(0, -0.11, 0.215); hg.add(mouth);
 
     md.add(lHip, rHip, chs, wrapM, lSh, rSh, hg); scene.add(rt);
-    return { rt, md, lSh, rSh, lEl, rEl, lHand, rHand, lHip, rHip, lKnee, rKnee, wrap: wrapM, hg, eyeGrps, scMat, lids, mouth, lp: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fd: new THREE.Vector3(0, 0, -1), wp: 0, sc: 0, jy: 0, jv: 0 };
+    return { rt, md, lSh, rSh, lEl, rEl, lHip, rHip, lKnee, rKnee, wrap: wrapM, hg, eyeGrps, scMat, lids, mouth, lp: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fd: new THREE.Vector3(0, 0, -1), wp: 0, sc: 0, jy: 0, jv: 0 };
   }
 
   const adam = makeChar({ skin: 0xc47c56, wrap: 0x3d7d52, hair: 0x241713, scale: 1.07 });
@@ -496,7 +489,8 @@
     c.lSh.rotation.set(0, 0, 0); c.rSh.rotation.set(0, 0, 0); c.lEl.rotation.set(0, 0, 0); c.rEl.rotation.set(0, 0, 0);
     c.lHip.rotation.set(0, 0, 0); c.rHip.rotation.set(0, 0, 0); c.lKnee.rotation.set(0, 0, 0); c.rKnee.rotation.set(0, 0, 0);
     c.lids.forEach(l => (l.rotation.x = -1.45)); c.eyeGrps.forEach(e => e.scale.setScalar(1)); c.scMat.emissiveIntensity = 0;
-    c.mouth.scale.set(1, 1, 1); c.jy = c.jv = 0; c.rt.scale.setScalar(c === adam ? 1.07 : c === eve ? 0.94 : c.rt.scale.x);
+    c.mouth.scale.set(1, 1, 1); c.jy = c.jv = 0;
+    c.rt.scale.setScalar(c === adam ? 1.07 : c === eve ? 0.94 : c === jesus ? 1.04 : 0.96);
   }
 
   function loadChapter(id, rest = null) {
@@ -524,7 +518,6 @@
       orb.y = orb.ty = rest && rest.camYaw !== undefined ? rest.camYaw : -0.35; orb.p = orb.tp = rest && rest.camPitch !== undefined ? rest.camPitch : 0.36;
       orb.look.copy(player.rt.position).addScaledVector(UP, 1.15);
     } else {
-      /* Chapter 1+: Remove Adam and Eve completely, spawn pilgrim & Jesus companion */
       adam.rt.visible = eve.rt.visible = false;
       player = pilgrim; player.rt.visible = true; resetPose(player);
       const dir = rest && rest.pos && rest.chapterId === chapId ? new THREE.Vector3(rest.pos.x, rest.pos.y, rest.pos.z).normalize() : ch.sDir.clone();
@@ -557,9 +550,7 @@
       else if (beat === 'eat_fruit') { setHint(liftP < 1 ? 'Drag Eve’s hand to her mouth' : 'Press & hold anywhere'); jz.classList.remove('visible'); }
       else if (beat === 'beat4_sorrow') { setHint(''); jz.classList.remove('visible'); }
       else { setHint(save.done ? 'Tap any planetoid in the sky to visit' : ''); jz.classList.add('visible'); }
-    } else {
-      setHint(''); jz.classList.add('visible');
-    }
+    } else { setHint(''); jz.classList.add('visible'); }
   }
 
   /* Camera Sweeps */
@@ -825,7 +816,6 @@
       eve.jy = adam.jy * (holdHands ? 0.9 : 0); syncChar(eve, CHAPTERS[0].c);
       bondGlow.position.lerpVectors(adam.rt.position, eve.rt.position, 0.5).y += 0.95; bondGlow.intensity = holdHands ? 0.95 : 0;
 
-      /* Auto lie-down when both enter the Sims-style overlook marker */
       if (Math.hypot(adam.lp.x - MEADOW.x, adam.lp.z - MEADOW.z) < 2.35 && Math.hypot(eve.lp.x - MEADOW.x, eve.lp.z - MEADOW.z) < 3.4) {
         gladeMarker.visible = false; holdHands = false; bondGlow.intensity = 0; beat = 'rest_sky'; restT = 0; refreshUI();
       }
@@ -833,17 +823,14 @@
     if (beat === 'rest_sky') {
       restT += dt; const k = smooth(0, 1.4, restT);
       [adam, eve].forEach(c => { c.md.position.y = -0.36 * k; c.md.rotation.x = -1.48 * k; c.lHip.rotation.x = c.rHip.rotation.x = -0.1 * k; c.lKnee.rotation.x = c.rKnee.rotation.x = 0.25 * k; c.hg.rotation.x = 0.22 * k; });
-      /* Adam's eyelids physically close into sleep */
       const lidAng = -1.45 + 1.42 * smooth(1.2, 2.8, restT); adam.lids.forEach(l => (l.rotation.x = lidAng));
       if (restT >= 3.4) { resetPose(eve); beat = 'eve_solo'; player = eve; refreshUI(); saveNow(); }
     }
     if (beat === 'eve_solo' || beat === 'eat_fruit') {
-      /* Sleeping Adam gently breathes with closed eyelids */
       adam.md.position.y = -0.36 + Math.sin(el * 1.5) * 0.018; adam.md.rotation.x = -1.48; adam.hg.rotation.x = 0.22; adam.lids.forEach(l => (l.rotation.x = -0.03));
       rustleCD -= dt; const de = Math.hypot(eve.lp.x - GROVE.x, eve.lp.z - GROVE.z);
       if (beat === 'eve_solo' && de < 11.5 && rustleCD <= 0) { rustleCD = 4.2 + Math.random() * 2.5; sfx.rustle(); }
 
-      /* Segmented Serpent physically uncoils downward along 3D trunk spline */
       if (tokGroup) {
         const tu = de < 6.5 || beat === 'eat_fruit' ? 1 : 0; tokGroup.userData.uncoil += (tu - tokGroup.userData.uncoil) * Math.min(1, dt * 1.8);
         const u = tokGroup.userData.uncoil;
@@ -854,7 +841,6 @@
           if (idx === 0) seg.lookAt(eve.rt.position.x - GROVE.x, 1.5, eve.rt.position.z - GROVE.z);
         });
       }
-      /* Auto-trigger uncanny close-up eating climax when Eve reaches the Tree of Knowledge */
       if (beat === 'eve_solo' && de < 4.0) {
         if (crimsonFruits.length) crimsonFruits[0].visible = false;
         beat = 'eat_fruit'; liftP = 0; eatP = 0; eatHold = false; handFruit.visible = true;
@@ -863,12 +849,10 @@
       }
     }
     if (beat === 'eat_fruit') {
-      /* Articulated shoulder + elbow lift fruit to mouth */
       eve.rSh.rotation.set(-0.35 - liftP * 1.15, 0, 0.12 + liftP * 0.18); eve.rEl.rotation.set(-0.35 - liftP * 1.35, 0, 0);
       if (liftP >= 1 && eatHold) {
         eatP = Math.min(1, eatP + dt / 1.8); setMeter(true, eatP, '#dc1c3b');
         const chew = Math.abs(Math.sin(el * 14)); eve.mouth.scale.set(1.2, 1 + chew * 2.8, 1); eve.hg.rotation.x = 0.08 + chew * 0.09;
-        /* Uncanny eye widening & luminous orb transformation */
         eve.eyeGrps.forEach(e => e.scale.setScalar(1 + eatP * 0.58)); eve.scMat.emissiveIntensity = eatP * 1.65;
         if (eatP >= 1) {
           handFruit.visible = false; eatHold = false; setMeter(false); eve.mouth.scale.set(1, 1, 1);
@@ -958,7 +942,7 @@
       const k = smooth(0, 2.2, bbT), sc = k < 1 ? k + Math.sin(k * Math.PI) * 0.06 : 1;
       bbSpark.scale.setScalar(1 + bbT * 18); bbSpark.material.opacity = Math.max(0, 1 - bbT * 0.9); if (bbSpark.material.opacity <= 0) bbSpark.visible = false;
       edenGroup.scale.setScalar(Math.max(0.001, sc)); tolGroup.scale.setScalar(Math.max(0.001, smooth(0.25, 2.35, bbT)));
-      if (bbT >= 2.4) { state = 'title'; $('title-screen').classList.add('visible'); }
+      if (bbT >= 2.4) { edenGroup.scale.setScalar(1); tolGroup.scale.setScalar(1); state = 'title'; $('title-screen').classList.add('visible'); }
     }
 
     updateEden(dt, el); updatePlayer(dt, el);
