@@ -1,14 +1,3 @@
-I found the cause of the freeze: the previous output was truncated mid-statement inside `updateControlledPlayer()`, leaving an unclosed block and missing `</script></body></html>` tags, which caused a Safari syntax error on load.
-
-I also audited the entire `<script>` block and made these stability and 60fps iPhone Safari fixes:
-- **Completed & verified all game-loop functions** (`updateControlledPlayer`, Jesus companion sphere-following, `updateParticles`, `updateSheep`, `updateEnvironment`, `updateCamera`, and `animate`).
-- **Pre-allocated object pools for water splashes & ripples** instead of cloning materials on every footstep, preventing memory leaks and GC stutter on iOS Safari.
-- **Guarded all `InstancedMesh` allocations** and explicitly restored `hemiLight.intensity` on chapter transitions after the twilight Fall sequence.
-- **Kept the active planetoid steady at `baseY` during camera sweeps** so chapter-to-chapter transitions land cleanly on target.
-
-Here is the complete, clean, single-file `index.html`:
-
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
