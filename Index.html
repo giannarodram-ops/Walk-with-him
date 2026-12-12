@@ -1,0 +1,3638 @@
+Here is the complete, single-file `index.html` refactored into a modular multi-level architecture (`CHAPTERS` registry + `loadChapter(id)`) with all Stage 2 and Stage 3 features intact, the Chapter 0 four-river turquoise water system, the title-hidden Tree of Knowledge reveal, Eden-only tutorial & Catholic Genesis prologue, and 5 physically grounded playable chapter islands.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Walk With Him" />
+  <meta name="theme-color" content="#8ecaff" />
+  <title>Walk With Him</title>
+
+  <!-- iPhone Full-Screen Home Screen App Support -->
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%238ecaff'/%3E%3Cstop offset='1' stop-color='%23ffe6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M90 128 V76 M90 92 L72 76 M90 88 L108 72' stroke='%237d533d' stroke-width='10' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='90' cy='58' r='26' fill='%23ffd166'/%3E%3Ccircle cx='68' cy='68' r='20' fill='%23ff9e74'/%3E%3Ccircle cx='112' cy='68' r='20' fill='%23ff85a1'/%3E%3Cellipse cx='90' cy='132' rx='44' ry='14' fill='%2395e3b4'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="manifest"
+    href='data:application/manifest+json,{"name":"Walk%20With%20Him","short_name":"Walk%20With%20Him","start_url":".","display":"standalone","orientation":"any","background_color":"#b8e1ff","theme_color":"#8ecaff","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2742%27 fill=%27%238ecaff%27/%3E%3Ccircle cx=%2796%27 cy=%2772%27 r=%2736%27 fill=%27%23ffd166%27/%3E%3Crect x=%2788%27 y=%2794%27 width=%2716%27 height=%2752%27 rx=%278%27 fill=%27%237d533d%27/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #b8e1ff;
+      touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* =====================================================================
+       TITLE SCREEN OVERLAY (Directly overlapping the Tree of Life trunk)
+       ===================================================================== */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.7s ease;
+    }
+
+    #title-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #title-anchor {
+      position: absolute;
+      left: 50%;
+      top: 47%;
+      transform: translate(-50%, -26%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: min(92vw, 440px);
+      pointer-events: auto;
+    }
+
+    #game-title {
+      margin: 0 0 22px 0;
+      color: #ffffff;
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+      font-weight: 600;
+      font-size: clamp(28px, 7.2vw, 44px);
+      letter-spacing: 0.16em;
+      line-height: 1.15;
+      text-transform: uppercase;
+      text-shadow:
+        0 2px 12px rgba(48, 28, 18, 0.72),
+        0 4px 26px rgba(48, 28, 18, 0.52);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .title-btn-primary {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1.5px solid rgba(255, 255, 255, 0.88);
+      background: linear-gradient(180deg, rgba(255, 248, 236, 0.94), rgba(248, 224, 188, 0.9));
+      color: #4f372a;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      padding: 13px 38px;
+      border-radius: 999px;
+      box-shadow:
+        0 8px 24px rgba(55, 35, 24, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .title-btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .title-btn-secondary {
+      appearance: none;
+      -webkit-appearance: none;
+      margin-top: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(54, 38, 30, 0.44);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(255, 252, 247, 0.96);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      padding: 8px 18px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(35, 24, 18, 0.24);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .title-btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    /* =====================================================================
+       SETTINGS / SOUND MODAL & STORY NARRATIVE MODAL
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(28, 24, 32, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(90vw, 370px);
+      border-radius: 24px;
+      padding: 22px 22px 20px;
+      background: rgba(255, 251, 245, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 20px 50px rgba(38, 28, 22, 0.28);
+      color: #463730;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .modal-subtitle {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #9b765f;
+      margin-bottom: 4px;
+    }
+
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(90, 70, 60, 0.1);
+      color: #463730;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(90, 70, 60, 0.1);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .setting-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .toggle-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(90, 70, 60, 0.18);
+      background: #8fd9ae;
+      color: #214231;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .toggle-pill.muted {
+      background: #e2d8d2;
+      color: #6b5b54;
+    }
+
+    #volume-slider {
+      width: 140px;
+      accent-color: #e39b6d;
+    }
+
+    .reset-btn {
+      width: 100%;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(180, 95, 85, 0.25);
+      background: rgba(235, 130, 115, 0.14);
+      color: #8f4139;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+
+    .story-body {
+      font-family: Georgia, "Palatino Linotype", serif;
+      font-size: 15px;
+      line-height: 1.58;
+      color: #4a3a32;
+      margin: 8px 0 18px;
+    }
+
+    .story-scripture {
+      font-size: 12px;
+      font-style: italic;
+      color: #866a59;
+      margin-bottom: 16px;
+    }
+
+    .story-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .story-btn {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(120, 90, 70, 0.2);
+      background: rgba(245, 236, 224, 0.9);
+      color: #4d3b32;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .story-btn.primary {
+      background: linear-gradient(180deg, #fae2b4, #eec486);
+      border-color: rgba(185, 135, 70, 0.4);
+    }
+
+    /* =====================================================================
+       IN-GAME HUD, EDEN-ONLY TUTORIALS & VIRTUAL JOYSTICK
+       ===================================================================== */
+    #hud-top {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.55s ease;
+    }
+
+    #hud-top.visible {
+      opacity: 1;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .title-pill {
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      color: #4b3d38;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 18px rgba(70, 55, 45, 0.12);
+      white-space: nowrap;
+    }
+
+    .hud-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      background: rgba(255, 250, 244, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #4b3d38;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(70, 55, 45, 0.12);
+      cursor: pointer;
+    }
+
+    /* Tutorial banner — strictly shown ONLY in Chapter 0 (Eden) */
+    #eden-tutorial-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(45, 38, 34, 0.54);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: rgba(255, 252, 246, 0.96);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-align: center;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    #eden-tutorial-pill.visible {
+      opacity: 1;
+    }
+
+    #chapter-action-bar {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(28px, env(safe-area-inset-bottom));
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    #chapter-action-bar.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .action-pill {
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 249, 238, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #4b3a32;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      box-shadow: 0 6px 20px rgba(55, 40, 30, 0.18);
+      cursor: pointer;
+    }
+
+    .action-pill.primary {
+      background: linear-gradient(180deg, rgba(255, 235, 188, 0.95), rgba(255, 206, 146, 0.92));
+    }
+
+    /* Bottom-left Virtual Joystick */
+    #joystick-zone {
+      position: fixed;
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      width: 132px;
+      height: 132px;
+      z-index: 20;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    #joystick-zone.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #joystick-base {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.42), rgba(255, 248, 240, 0.18));
+      border: 2px solid rgba(255, 255, 255, 0.62);
+      box-shadow:
+        0 8px 24px rgba(55, 45, 40, 0.18),
+        inset 0 2px 8px rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    #joystick-base.active {
+      border-color: rgba(255, 232, 185, 0.92);
+      transform: scale(1.03);
+    }
+
+    #joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fffdf9, #f7dfbe);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 14px rgba(60, 45, 35, 0.28);
+      position: absolute;
+      transform: translate3d(0px, 0px, 0px);
+      pointer-events: none;
+    }
+
+    #toast-msg {
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) + 68px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(45, 36, 32, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fffaf2;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0px);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Tree-Trunk Title Screen -->
+  <div id="title-screen">
+    <div id="title-anchor">
+      <h1 id="game-title">WALK WITH HIM</h1>
+      <button id="start-btn" class="title-btn-primary">START</button>
+      <button id="title-settings-btn" class="title-btn-secondary">SETTINGS / SOUND</button>
+    </div>
+  </div>
+
+  <!-- Settings / Sound Modal -->
+  <div id="settings-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Settings &amp; Sound</div>
+        <button id="close-settings-btn" class="close-btn" aria-label="Close">×</button>
+      </div>
+      <div class="setting-row">
+        <span>Ambient Sound</span>
+        <button id="mute-toggle-btn" class="toggle-pill">ON</button>
+      </div>
+      <div class="setting-row">
+        <span>Volume</span>
+        <input id="volume-slider" type="range" min="0" max="100" value="65" />
+      </div>
+      <div class="setting-row" style="font-size:12px; color:#746158;">
+        <span>Story Progress</span>
+        <span id="settings-progress-label">New Journey</span>
+      </div>
+      <button id="reset-progress-btn" class="reset-btn">Reset Story Progress</button>
+    </div>
+  </div>
+
+  <!-- Chapter Story Vignette Modal (Genesis Prologue & Chapters 1-5) -->
+  <div id="story-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-subtitle" id="story-subtitle">Prologue</div>
+      <div class="modal-header" style="margin-bottom:8px;">
+        <div class="modal-title" id="story-title">The Garden of Eden</div>
+        <button id="close-story-btn" class="close-btn" aria-label="Close">×</button>
+      </div>
+      <p class="story-body" id="story-body"></p>
+      <div class="story-scripture" id="story-scripture"></div>
+      <div class="story-actions">
+        <button id="story-stay-btn" class="story-btn">Explore</button>
+        <button id="story-advance-btn" class="story-btn primary">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud-top">
+    <div class="hud-row">
+      <div class="title-pill" id="hud-chapter-pill">Chapter 0 • Garden of Eden</div>
+      <button id="hud-sound-btn" class="hud-icon-btn" aria-label="Sound Settings">♫</button>
+    </div>
+    <!-- Strictly rendered ONLY in Chapter 0 (Eden) -->
+    <div id="eden-tutorial-pill">Use the left stick to walk</div>
+  </div>
+
+  <div id="toast-msg"></div>
+
+  <div id="chapter-action-bar">
+    <button id="inspect-objective-btn" class="action-pill primary" style="display:none;">Inspect</button>
+    <button id="visit-chapter-btn" class="action-pill primary" style="display:none;">Travel to Chapter 1</button>
+    <button id="return-eden-btn" class="action-pill" style="display:none;">Return to Eden</button>
+  </div>
+
+  <div id="joystick-zone" aria-label="Movement Joystick">
+    <div id="joystick-base">
+      <div id="joystick-knob"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 0. SAVE STATE (storyProgress & storyCompleted tracked separately)
+      // =========================================================================
+      const LS_PROGRESS_KEY = 'storyProgress';
+      const LS_COMPLETED_KEY = 'storyCompleted';
+      const LS_MUTED_KEY = 'walkWithHim_muted';
+      const LS_VOLUME_KEY = 'walkWithHim_volume';
+
+      function hasExistingSave() {
+        return (
+          localStorage.getItem(LS_PROGRESS_KEY) !== null ||
+          localStorage.getItem(LS_COMPLETED_KEY) !== null
+        );
+      }
+
+      const saveState = {
+        // 0 = Eden prologue active, 1..5 = highest unlocked chapter island
+        storyProgress: (() => {
+          const raw = parseInt(localStorage.getItem(LS_PROGRESS_KEY), 10);
+          return Number.isFinite(raw) ? Math.max(0, Math.min(5, raw)) : 0;
+        })(),
+        storyCompleted: localStorage.getItem(LS_COMPLETED_KEY) === 'true'
+      };
+
+      function persistSaveState() {
+        localStorage.setItem(LS_PROGRESS_KEY, String(saveState.storyProgress));
+        localStorage.setItem(LS_COMPLETED_KEY, String(Boolean(saveState.storyCompleted)));
+      }
+
+      const audioPrefs = {
+        muted: localStorage.getItem(LS_MUTED_KEY) === 'true',
+        volume: (() => {
+          const v = parseFloat(localStorage.getItem(LS_VOLUME_KEY));
+          return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.65;
+        })()
+      };
+
+      // =========================================================================
+      // 1. PROCEDURAL AMBIENT SYNTH & SOFT CHIME SOUNDSCAPE (WEB AUDIO API)
+      // =========================================================================
+      const soundEngine = (() => {
+        let ctx = null;
+        let masterGain = null;
+        let ambientGain = null;
+        let delayNode = null;
+        let started = false;
+
+        const PAD_CHORDS = [
+          [130.81, 196.0, 246.94, 329.63],
+          [174.61, 220.0, 261.63, 329.63],
+          [146.83, 220.0, 261.63, 392.0],
+          [196.0, 246.94, 293.66, 392.0]
+        ];
+        const CHIME_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+        let chordIndex = 0;
+        const padVoices = [];
+
+        function ensureContext() {
+          if (ctx) {
+            if (ctx.state === 'suspended') ctx.resume();
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          ctx = new AudioCtx();
+
+          masterGain = ctx.createGain();
+          masterGain.gain.value = audioPrefs.muted ? 0 : audioPrefs.volume;
+          masterGain.connect(ctx.destination);
+
+          delayNode = ctx.createDelay(1.0);
+          delayNode.delayTime.value = 0.42;
+          const fb = ctx.createGain();
+          fb.gain.value = 0.34;
+          const delayFilter = ctx.createBiquadFilter();
+          delayFilter.type = 'lowpass';
+          delayFilter.frequency.value = 1650;
+
+          delayNode.connect(delayFilter);
+          delayFilter.connect(fb);
+          fb.connect(delayNode);
+          delayFilter.connect(masterGain);
+
+          ambientGain = ctx.createGain();
+          ambientGain.gain.value = 0.0001;
+          ambientGain.connect(masterGain);
+        }
+
+        function startAmbient() {
+          ensureContext();
+          if (!ctx || started) return;
+          started = true;
+
+          const now = ctx.currentTime;
+          ambientGain.gain.setValueAtTime(0.0001, now);
+          ambientGain.gain.exponentialRampToValueAtTime(0.24, now + 2.8);
+
+          const padFilter = ctx.createBiquadFilter();
+          padFilter.type = 'lowpass';
+          padFilter.frequency.value = 540;
+          padFilter.Q.value = 0.7;
+          padFilter.connect(ambientGain);
+
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 0.07;
+          lfoGain.gain.value = 190;
+          lfo.connect(lfoGain);
+          lfoGain.connect(padFilter.frequency);
+          lfo.start();
+
+          PAD_CHORDS[0].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = freq;
+            osc.detune.value = (i - 1.5) * 4.5;
+
+            const vGain = ctx.createGain();
+            vGain.gain.value = i === 0 ? 0.24 : 0.14;
+            osc.connect(vGain);
+            vGain.connect(padFilter);
+            osc.start();
+            padVoices.push(osc);
+          });
+
+          setInterval(() => {
+            if (!ctx || ctx.state !== 'running') return;
+            chordIndex = (chordIndex + 1) % PAD_CHORDS.length;
+            const chord = PAD_CHORDS[chordIndex];
+            const t = ctx.currentTime;
+            padVoices.forEach((osc, i) => {
+              osc.frequency.setTargetAtTime(chord[i], t, 2.2);
+            });
+          }, 11000);
+
+          function scheduleNextChime() {
+            setTimeout(() => {
+              if (ctx && ctx.state === 'running' && !audioPrefs.muted) {
+                const freq = CHIME_NOTES[Math.floor(Math.random() * CHIME_NOTES.length)];
+                playTone(freq, 0.09, 2.7, 'sine', true);
+              }
+              scheduleNextChime();
+            }, 2500 + Math.random() * 3400);
+          }
+          scheduleNextChime();
+        }
+
+        function playTone(freq, peakGain = 0.12, duration = 1.8, type = 'sine', sendToDelay = true) {
+          ensureContext();
+          if (!ctx || audioPrefs.muted) return;
+          const now = ctx.currentTime;
+
+          const osc = ctx.createOscillator();
+          const harm = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          harm.type = 'sine';
+          harm.frequency.setValueAtTime(freq * 2, now);
+
+          const harmGain = ctx.createGain();
+          harmGain.gain.value = 0.16;
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(peakGain, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          harm.connect(harmGain);
+          harmGain.connect(gain);
+          gain.connect(masterGain);
+          if (sendToDelay && delayNode) {
+            const dSend = ctx.createGain();
+            dSend.gain.value = 0.45;
+            gain.connect(dSend);
+            dSend.connect(delayNode);
+          }
+
+          osc.start(now);
+          harm.start(now);
+          osc.stop(now + duration + 0.05);
+          harm.stop(now + duration + 0.05);
+        }
+
+        function playStartChime() {
+          startAmbient();
+          playTone(523.25, 0.13, 2.2, 'sine', true);
+          setTimeout(() => playTone(659.25, 0.11, 2.4, 'sine', true), 140);
+          setTimeout(() => playTone(783.99, 0.11, 2.8, 'sine', true), 300);
+        }
+
+        function playChapterCompleteChime() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            setTimeout(() => playTone(f, 0.12, 2.1, 'sine', true), idx * 120);
+          });
+        }
+
+        function playTravelChime() {
+          playTone(587.33, 0.1, 1.5, 'sine', true);
+          setTimeout(() => playTone(880.0, 0.09, 1.9, 'sine', true), 110);
+        }
+
+        function updateGain() {
+          if (!ctx || !masterGain) return;
+          const target = audioPrefs.muted ? 0 : audioPrefs.volume;
+          masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.06);
+        }
+
+        return {
+          startAmbient,
+          playStartChime,
+          playChapterCompleteChime,
+          playTravelChime,
+          updateGain
+        };
+      })();
+
+      // =========================================================================
+      // 2. RENDERER, SCENE, CAMERA & LIGHTING
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.88;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xd9ecff, 0.0042);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.3,
+        380
+      );
+
+      // Sky Dome with uniform colors updated dynamically per chapter
+      const skyUniforms = {
+        topColor: { value: new THREE.Color(0x8ecaff) },
+        midColor: { value: new THREE.Color(0xd7ecff) },
+        horizonColor: { value: new THREE.Color(0xffe6d4) },
+        bottomColor: { value: new THREE.Color(0xc9d7f5) }
+      };
+      (function createSkyDome() {
+        const skyGeo = new THREE.SphereBufferGeometry(220, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: skyUniforms,
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 midColor;
+            uniform vec3 horizonColor;
+            uniform vec3 bottomColor;
+            varying vec3 vWorldPos;
+            void main() {
+              float h = normalize(vWorldPos).y;
+              vec3 col;
+              if (h > 0.0) {
+                float t1 = smoothstep(0.0, 0.32, h);
+                float t2 = smoothstep(0.28, 0.95, h);
+                col = mix(horizonColor, midColor, t1);
+                col = mix(col, topColor, t2);
+              } else {
+                float tb = smoothstep(0.0, -0.55, h);
+                col = mix(horizonColor, bottomColor, tb);
+              }
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+      })();
+
+      const hemiLight = new THREE.HemisphereLight(0xfff5ea, 0x7cb89b, 0.92);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.38);
+      sunLight.position.set(28, 42, 22);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 115;
+      const shadowBound = 32;
+      sunLight.shadow.camera.left = -shadowBound;
+      sunLight.shadow.camera.right = shadowBound;
+      sunLight.shadow.camera.top = shadowBound;
+      sunLight.shadow.camera.bottom = -shadowBound;
+      sunLight.shadow.bias = -0.0007;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0xbcd8ff, 0.45);
+      rimLight.position.set(-28, 16, -24);
+      scene.add(rimLight);
+
+      // Persistent background clouds
+      const clouds = [];
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xfff8f2,
+        roughness: 0.95,
+        metalness: 0.0,
+        flatShading: true,
+        transparent: true,
+        opacity: 0.84
+      });
+      (function spawnClouds() {
+        const puffGeo = new THREE.IcosahedronBufferGeometry(1, 1);
+        for (let i = 0; i < 18; i++) {
+          const group = new THREE.Group();
+          const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+          const dist = 38 + Math.random() * 58;
+          const y = -16 + Math.random() * 26;
+          group.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
+
+          const puffs = 3 + Math.floor(Math.random() * 3);
+          for (let p = 0; p < puffs; p++) {
+            const m = new THREE.Mesh(puffGeo, cloudMat);
+            const s = 2.1 + Math.random() * 2.4;
+            m.scale.set(s * 1.45, s * 0.65, s);
+            m.position.set((p - (puffs - 1) / 2) * 2.4, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.4);
+            group.add(m);
+          }
+          group.rotation.y = Math.random() * Math.PI * 2;
+          group.userData = {
+            baseY: y,
+            speed: 0.15 + Math.random() * 0.25,
+            phase: Math.random() * Math.PI * 2,
+            orbitAngle: angle,
+            dist
+          };
+          scene.add(group);
+          clouds.push(group);
+        }
+      })();
+
+      // =========================================================================
+      // 3. SHARED PROCEDURAL GEOMETRY BUILDERS (ISLANDS, TREES, WATER, SHEEP)
+      // =========================================================================
+      function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function angleDiff(a, b) {
+        return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+      }
+
+      function createTaperedTubeGeometry(curve, tubularSegments, radialSegments, rStart, rEnd) {
+        const frames = curve.computeFrenetFrames(tubularSegments, false);
+        const positions = [];
+        const indices = [];
+
+        const P = new THREE.Vector3();
+        const N = new THREE.Vector3();
+        const B = new THREE.Vector3();
+        const v = new THREE.Vector3();
+
+        for (let i = 0; i <= tubularSegments; i++) {
+          const t = i / tubularSegments;
+          curve.getPointAt(t, P);
+          N.copy(frames.normals[i]);
+          B.copy(frames.binormals[i]);
+
+          const flare = t < 0.15 ? 1 + (1 - t / 0.15) * 0.28 : 1;
+          const radius = (rStart + (rEnd - rStart) * Math.pow(t, 0.85)) * flare;
+
+          for (let j = 0; j <= radialSegments; j++) {
+            const ang = (j / radialSegments) * Math.PI * 2;
+            const sin = Math.sin(ang);
+            const cos = -Math.cos(ang);
+            v.x = P.x + radius * (cos * N.x + sin * B.x);
+            v.y = P.y + radius * (cos * N.y + sin * B.y);
+            v.z = P.z + radius * (cos * N.z + sin * B.z);
+            positions.push(v.x, v.y, v.z);
+          }
+        }
+
+        for (let i = 0; i < tubularSegments; i++) {
+          for (let j = 0; j < radialSegments; j++) {
+            const a = (radialSegments + 1) * i + j;
+            const b = (radialSegments + 1) * (i + 1) + j;
+            const c = (radialSegments + 1) * (i + 1) + (j + 1);
+            const d = (radialSegments + 1) * i + (j + 1);
+            indices.push(a, b, d, b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Seamless rolling hills fused to jagged underside rock (zero flat platforms)
+      function buildSeamlessIslandMesh({
+        ringsTop,
+        ringsBot,
+        segments,
+        getRadius,
+        getTopY,
+        getRimY,
+        botDepth,
+        jaggedScale,
+        topColorFn,
+        botColorFn,
+        roughness = 0.88
+      }) {
+        const positions = [];
+        const colors = [];
+
+        const rimX = [];
+        const rimY = [];
+        const rimZ = [];
+        for (let s = 0; s < segments; s++) {
+          const ang = (s / segments) * Math.PI * 2;
+          const R = getRadius(ang);
+          rimX[s] = Math.cos(ang) * R;
+          rimZ[s] = Math.sin(ang) * R;
+          rimY[s] = getRimY(ang);
+        }
+
+        const totalRings = ringsTop + ringsBot;
+        const gridX = [];
+        const gridY = [];
+        const gridZ = [];
+
+        for (let rIdx = 0; rIdx <= totalRings; rIdx++) {
+          gridX[rIdx] = [];
+          gridY[rIdx] = [];
+          gridZ[rIdx] = [];
+
+          for (let s = 0; s < segments; s++) {
+            const ang = (s / segments) * Math.PI * 2;
+            const R = getRadius(ang);
+
+            if (rIdx < ringsTop) {
+              const u = rIdx / ringsTop;
+              const rad = R * u;
+              const x = Math.cos(ang) * rad;
+              const z = Math.sin(ang) * rad;
+              gridX[rIdx][s] = x;
+              gridZ[rIdx][s] = z;
+              gridY[rIdx][s] = getTopY(x, z, u, ang);
+            } else if (rIdx === ringsTop) {
+              gridX[rIdx][s] = rimX[s];
+              gridY[rIdx][s] = rimY[s];
+              gridZ[rIdx][s] = rimZ[s];
+            } else {
+              const v = (rIdx - ringsTop) / ringsBot;
+              const taper = Math.pow(1 - v, 0.72);
+              const crag =
+                (Math.sin(ang * 9 + v * 7.5) * 0.58 +
+                  Math.cos(ang * 14 - v * 11.2) * 0.42 +
+                  Math.sin(ang * 21 + v * 16.0) * 0.25) *
+                jaggedScale *
+                (1 - v * 0.65);
+
+              const rad = Math.max(0.05, R * taper + crag * (1 - v));
+              const tipOffsetX = Math.sin(jaggedScale * 3.1) * 1.1 * v;
+              const tipOffsetZ = Math.cos(jaggedScale * 2.7) * 1.1 * v;
+
+              const x = Math.cos(ang) * rad + tipOffsetX;
+              const z = Math.sin(ang) * rad + tipOffsetZ;
+              const stepNoise =
+                Math.sin(ang * 11 + v * 9) * 0.5 + Math.cos(ang * 17 - v * 13) * 0.35;
+              const y =
+                rimY[s] -
+                Math.pow(v, 1.12) * botDepth +
+                stepNoise * jaggedScale * 0.45 * Math.sin(v * Math.PI);
+
+              gridX[rIdx][s] = x;
+              gridY[rIdx][s] = y;
+              gridZ[rIdx][s] = z;
+            }
+          }
+        }
+
+        const cMid = new THREE.Color();
+
+        function pushTri(x1, y1, z1, x2, y2, z2, x3, y3, z3, isTop, ringFrac) {
+          positions.push(x1, y1, z1, x2, y2, z2, x3, y3, z3);
+          const cx = (x1 + x2 + x3) / 3;
+          const cy = (y1 + y2 + y3) / 3;
+          const cz = (z1 + z2 + z3) / 3;
+
+          if (isTop) {
+            topColorFn(cx, cy, cz, ringFrac, cMid);
+          } else {
+            botColorFn(cx, cy, cz, ringFrac, cMid);
+          }
+          colors.push(
+            cMid.r, cMid.g, cMid.b,
+            cMid.r, cMid.g, cMid.b,
+            cMid.r, cMid.g, cMid.b
+          );
+        }
+
+        for (let rIdx = 0; rIdx < totalRings; rIdx++) {
+          const isTop = rIdx < ringsTop;
+          const ringFrac = isTop
+            ? rIdx / ringsTop
+            : (rIdx - ringsTop) / ringsBot;
+
+          for (let s = 0; s < segments; s++) {
+            const sNext = (s + 1) % segments;
+            const x00 = gridX[rIdx][s],     y00 = gridY[rIdx][s],     z00 = gridZ[rIdx][s];
+            const x01 = gridX[rIdx][sNext], y01 = gridY[rIdx][sNext], z01 = gridZ[rIdx][sNext];
+            const x10 = gridX[rIdx + 1][s],     y10 = gridY[rIdx + 1][s],     z10 = gridZ[rIdx + 1][s];
+            const x11 = gridX[rIdx + 1][sNext], y11 = gridY[rIdx + 1][sNext], z11 = gridZ[rIdx + 1][sNext];
+
+            if (rIdx === 0) {
+              pushTri(x00, y00, z00, x11, y11, z11, x10, y10, z10, isTop, ringFrac);
+            } else if (rIdx === totalRings - 1) {
+              pushTri(x00, y00, z00, x01, y01, z01, x10, y10, z10, isTop, ringFrac);
+            } else {
+              pushTri(x00, y00, z00, x01, y01, z01, x11, y11, z11, isTop, ringFrac);
+              pushTri(x00, y00, z00, x11, y11, z11, x10, y10, z10, isTop, ringFrac);
+            }
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness,
+          metalness: 0.02,
+          flatShading: true
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      // Bright Turquoise Animated Water Shader (#38cfff)
+      const waterTimeUniform = { value: 0 };
+      const turquoiseWaterMat = new THREE.ShaderMaterial({
+        transparent: true,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: waterTimeUniform,
+          uBaseColor: { value: new THREE.Color(0x38cfff) },
+          uHighlightColor: { value: new THREE.Color(0xa6eeff) },
+          uDeepColor: { value: new THREE.Color(0x18a9de) }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          void main() {
+            vUv = uv;
+            vNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uBaseColor;
+          uniform vec3 uHighlightColor;
+          uniform vec3 uDeepColor;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          void main() {
+            float flow = vUv.y * 16.0 - uTime * 3.8;
+            float wave1 = sin(flow + sin(vUv.x * 9.0) * 1.3);
+            float wave2 = cos(flow * 1.7 - vUv.x * 11.0);
+            float ripple = smoothstep(0.35, 0.92, (wave1 + wave2) * 0.5 + 0.35);
+
+            // Subtle bank foam along edges (vUv.x near 0 or 1)
+            float edge = smoothstep(0.36, 0.5, abs(vUv.x - 0.5));
+            float lightWrap = dot(normalize(vNormal), normalize(vec3(0.4, 1.0, 0.3))) * 0.18 + 0.85;
+
+            vec3 col = mix(uDeepColor, uBaseColor, 0.68);
+            col = mix(col, uHighlightColor, ripple * 0.55 + edge * 0.38);
+            col *= lightWrap;
+            gl_FragColor = vec4(col, 0.92);
+          }
+        `
+      });
+
+      function createChapterTree(trunkColor, canopyColors, scale = 1.0) {
+        const tree = new THREE.Group();
+        const barkMat = new THREE.MeshStandardMaterial({
+          color: trunkColor,
+          roughness: 0.9,
+          flatShading: true
+        });
+
+        const leanX = (Math.random() - 0.5) * 1.1;
+        const leanZ = (Math.random() - 0.5) * 1.1;
+        const trunkCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, -0.3, 0),
+          new THREE.Vector3(leanX * 0.4, 2.1, leanZ * 0.4),
+          new THREE.Vector3(leanX, 4.4, leanZ),
+          new THREE.Vector3(leanX * 0.7, 6.4, leanZ * 0.7)
+        ]);
+        const trunkMesh = new THREE.Mesh(
+          createTaperedTubeGeometry(trunkCurve, 12, 6, 0.72, 0.24),
+          barkMat
+        );
+        trunkMesh.castShadow = true;
+        tree.add(trunkMesh);
+
+        for (let b = 0; b < 3; b++) {
+          const ang = (b / 3) * Math.PI * 2 + 0.5;
+          const bCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(leanX * 0.85, 4.6, leanZ * 0.85),
+            new THREE.Vector3(leanX + Math.cos(ang) * 1.6, 5.9, leanZ + Math.sin(ang) * 1.6)
+          ]);
+          const bMesh = new THREE.Mesh(
+            createTaperedTubeGeometry(bCurve, 6, 5, 0.28, 0.1),
+            barkMat
+          );
+          bMesh.castShadow = true;
+          tree.add(bMesh);
+        }
+
+        const puffGeo = new THREE.IcosahedronBufferGeometry(1, 1);
+        const mats = canopyColors.map(
+          hex =>
+            new THREE.MeshStandardMaterial({
+              color: hex,
+              roughness: 0.78,
+              flatShading: true
+            })
+        );
+
+        const puffs = [
+          [leanX * 0.7, 7.2, leanZ * 0.7, 2.3],
+          [leanX + 1.5, 6.2, leanZ + 0.6, 1.75],
+          [leanX - 1.3, 6.0, leanZ + 1.1, 1.65],
+          [leanX + 0.1, 6.1, leanZ - 1.5, 1.7],
+          [leanX * 0.6, 8.3, leanZ * 0.6, 1.55]
+        ];
+        puffs.forEach(([px, py, pz, s], i) => {
+          const m = new THREE.Mesh(puffGeo, mats[i % mats.length]);
+          m.position.set(px, py, pz);
+          m.scale.set(s * 1.12, s * 0.85, s);
+          m.rotation.set(i * 0.7, i * 1.1, 0);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          tree.add(m);
+        });
+
+        tree.scale.setScalar(scale);
+        return tree;
+      }
+
+      // Wildflowers scatter helper (no shader quirks)
+      function buildWildflowers(parentGroup, spots, flowerColors) {
+        if (!spots.length) return;
+        const stemGeo = new THREE.CylinderBufferGeometry(0.03, 0.045, 0.42, 5);
+        stemGeo.translate(0, 0.21, 0);
+        const stemMat = new THREE.MeshStandardMaterial({
+          color: 0x5fb878,
+          roughness: 0.85,
+          flatShading: true
+        });
+        const stems = new THREE.InstancedMesh(stemGeo, stemMat, spots.length);
+        const dummy = new THREE.Object3D();
+        const buckets = flowerColors.map(() => []);
+
+        spots.forEach((sp, idx) => {
+          dummy.position.set(sp.x, sp.y - 0.04, sp.z);
+          dummy.rotation.set((Math.random() - 0.5) * 0.16, sp.rot, (Math.random() - 0.5) * 0.16);
+          dummy.scale.setScalar(sp.scale);
+          dummy.updateMatrix();
+          stems.setMatrixAt(idx, dummy.matrix);
+          buckets[idx % flowerColors.length].push(sp);
+        });
+        stems.instanceMatrix.needsUpdate = true;
+        parentGroup.add(stems);
+
+        const blossomGeo = new THREE.IcosahedronBufferGeometry(0.19, 0);
+        blossomGeo.scale(1.15, 0.55, 1.15);
+        blossomGeo.translate(0, 0.43, 0);
+
+        flowerColors.forEach((hex, bIdx) => {
+          const list = buckets[bIdx];
+          if (!list.length) return;
+          const mat = new THREE.MeshStandardMaterial({
+            color: hex,
+            roughness: 0.72,
+            flatShading: true
+          });
+          const inst = new THREE.InstancedMesh(blossomGeo, mat, list.length);
+          list.forEach((sp, i) => {
+            dummy.position.set(sp.x, sp.y - 0.04, sp.z);
+            dummy.rotation.set(0, sp.rot, 0);
+            dummy.scale.setScalar(sp.scale);
+            dummy.updateMatrix();
+            inst.setMatrixAt(i, dummy.matrix);
+          });
+          inst.instanceMatrix.needsUpdate = true;
+          parentGroup.add(inst);
+        });
+      }
+
+      // =========================================================================
+      // 4. CHAPTER 0 (GARDEN OF EDEN) — 4 RIVERS, TREE OF LIFE, TREE OF KNOWLEDGE, 4 SHEEP
+      // =========================================================================
+      // Ring angles for Chapters 1-5 around Eden; Rivers 1-4 align with Chapters 1-4!
+      const RING_ANGLES = [0.65, 1.95, 3.15, 4.35, 5.55];
+      const FOUR_RIVER_ANGLES = [RING_ANGLES[0], RING_ANGLES[1], RING_ANGLES[2], RING_ANGLES[3]];
+      const KNOWLEDGE_GROVE_POS = new THREE.Vector3(14.8, 0, -1.2); // Eastern grove (+X)
+
+      function getEdenRadius(angle) {
+        let r =
+          24.8 +
+          2.0 * Math.sin(angle * 3 + 0.4) +
+          1.2 * Math.cos(angle * 5 - 0.8) +
+          0.65 * Math.sin(angle * 7 + 1.1);
+        for (let i = 0; i < FOUR_RIVER_ANGLES.length; i++) {
+          const da = Math.abs(angleDiff(angle, FOUR_RIVER_ANGLES[i]));
+          if (da < 0.22) {
+            r -= 1.65 * Math.cos((da / 0.22) * Math.PI * 0.5);
+          }
+        }
+        return r;
+      }
+
+      function getEdenRiverCenterAngle(r, baseAngle, idx) {
+        const dir = idx % 2 === 0 ? 1 : -1;
+        return baseAngle + dir * 0.14 * Math.sin(r * 0.24 - 0.4) * smoothstep(2.0, 12.0, r);
+      }
+
+      function getEdenNearestStreamDistance(x, z) {
+        const r = Math.hypot(x, z);
+        if (r < 1.8) return 99;
+        const a = Math.atan2(z, x);
+        let minDist = 99;
+        for (let i = 0; i < FOUR_RIVER_ANGLES.length; i++) {
+          const sa = getEdenRiverCenterAngle(r, FOUR_RIVER_ANGLES[i], i);
+          const d = Math.abs(angleDiff(a, sa)) * r;
+          if (d < minDist) minDist = d;
+        }
+        return minDist;
+      }
+
+      function getEdenRimY(angle) {
+        let y = -0.35 + 0.48 * Math.sin(angle * 4 + 0.3) + 0.28 * Math.cos(angle * 6);
+        for (let i = 0; i < FOUR_RIVER_ANGLES.length; i++) {
+          const da = Math.abs(angleDiff(angle, FOUR_RIVER_ANGLES[i]));
+          if (da < 0.2) {
+            y -= 1.15 * Math.cos((da / 0.2) * Math.PI * 0.5);
+          }
+        }
+        return y;
+      }
+
+      function getEdenHeight(x, z) {
+        const r = Math.hypot(x, z);
+        const angle = Math.atan2(z, x);
+        const R = getEdenRadius(angle);
+        const t = Math.min(1, r / R);
+        const rimY = getEdenRimY(angle);
+
+        const centerRise = 2.4 * Math.exp(-(r * r) / 42);
+        // Gentle eastern grove knoll around Tree of Knowledge
+        const dxK = x - KNOWLEDGE_GROVE_POS.x;
+        const dzK = z - KNOWLEDGE_GROVE_POS.z;
+        const groveRise = 1.15 * Math.exp(-(dxK * dxK + dzK * dzK) / 28);
+
+        const hills =
+          1.25 * Math.sin(x * 0.145 + 0.4) * Math.cos(z * 0.135 - 0.25) +
+          0.7 * Math.sin((x + z) * 0.21 + 0.9) +
+          0.38 * Math.cos((x - z) * 0.27);
+
+        const edgeBlend = 1 - Math.pow(t, 2.8);
+        let h = rimY + (0.95 + centerRise + groveRise + hills) * edgeBlend;
+
+        if (r > 2.0) {
+          const dStream = getEdenNearestStreamDistance(x, z);
+          const streamWeight = smoothstep(1.9, 4.2, r);
+          const carve = 1.28 * Math.exp(-(dStream * dStream) / 3.1) * streamWeight;
+          h -= carve;
+        }
+        return h;
+      }
+
+      // =========================================================================
+      // 5. UNIFIED CHAPTERS REGISTRY (CHAPTER 0 + CHAPTERS 1-5)
+      // =========================================================================
+      const CHAPTERS = [
+        // -----------------------------------------------------------------------
+        // CHAPTER 0: GARDEN OF EDEN (Prologue — ONLY level with tutorial prompts)
+        // -----------------------------------------------------------------------
+        {
+          id: 0,
+          subtitle: 'Prologue',
+          name: 'Garden of Eden',
+          shortTitle: 'Chapter 0 • Garden of Eden',
+          sky: { top: 0x8ecaff, mid: 0xd7ecff, horizon: 0xffe6d4, bottom: 0xc9d7f5, fog: 0xd9ecff },
+          light: { hemiSky: 0xfff5ea, hemiGround: 0x7cb89b, sun: 0xfff0d4, sunIntensity: 1.38 },
+          spawn: { x: -3.2, z: 14.5, yaw: Math.PI },
+          objectivePos: new THREE.Vector3(KNOWLEDGE_GROVE_POS.x, 0, KNOWLEDGE_GROVE_POS.z),
+          objectiveTriggerDist: 4.3,
+          objectiveActionLabel: 'Approach Tree of Knowledge',
+          story: {
+            subtitle: 'Catholic Genesis Prologue',
+            title: 'The Tree in the Midst of the Garden',
+            body:
+              'In the cool of the morning, four clear rivers spring from the roots of the Tree of Life to water the earth. Here in the eastern grove stands the Tree of the Knowledge of Good and Evil. Man and woman were entrusted to till and keep this garden in loving obedience to the Creator—yet even at the dawn of the fall, God promised a Savior who would crush the serpent and restore our walk with Him.',
+            scripture: 'Genesis 2:8–17 • Genesis 3:15 — Catechism of the Catholic Church §§ 374–412'
+          },
+          getHeight: getEdenHeight,
+          clampPlayer: (nx, nz) => {
+            const centerDist = Math.hypot(nx, nz);
+            if (centerDist < 3.25 && centerDist > 0.001) {
+              nx = (nx / centerDist) * 3.25;
+              nz = (nz / centerDist) * 3.25;
+            }
+            const dxK = nx - KNOWLEDGE_GROVE_POS.x;
+            const dzK = nz - KNOWLEDGE_GROVE_POS.z;
+            const dK = Math.hypot(dxK, dzK);
+            if (dK < 1.75 && dK > 0.001) {
+              nx = KNOWLEDGE_GROVE_POS.x + (dxK / dK) * 1.75;
+              nz = KNOWLEDGE_GROVE_POS.z + (dzK / dK) * 1.75;
+            }
+            const ang = Math.atan2(nz, nx);
+            const maxR = getEdenRadius(ang) - 1.35;
+            const r = Math.hypot(nx, nz);
+            if (r > maxR) {
+              nx = (nx / r) * maxR;
+              nz = (nz / r) * maxR;
+            }
+            return [nx, nz];
+          }
+        },
+
+        // -----------------------------------------------------------------------
+        // CHAPTER 1: CORAL RIDGE (Pure Story Level — Zero Tutorials)
+        // -----------------------------------------------------------------------
+        {
+          id: 1,
+          subtitle: 'Chapter 1',
+          name: 'Coral Ridge',
+          shortTitle: 'Chapter 1 • Coral Ridge',
+          ringAngle: RING_ANGLES[0],
+          skyDist: 47,
+          skyY: 3.6,
+          skyRadius: 8.2,
+          skyDepth: 12.5,
+          palette: {
+            hillA: 0xf4a993,
+            hillB: 0xf8c3ae,
+            rockA: 0x6f4a48,
+            rockB: 0x553736,
+            trunk: 0x6e473b,
+            canopy: [0xff6f69, 0xff9a8b, 0xffb79e],
+            flowers: [0xfff4e6, 0xff7b72, 0xffd166]
+          },
+          sky: { top: 0x89bdf2, mid: 0xffd7c8, horizon: 0xffe4c4, bottom: 0xd8c3d8, fog: 0xf3dfd6 },
+          light: { hemiSky: 0xfff0e2, hemiGround: 0xb67d70, sun: 0xffe5c2, sunIntensity: 1.34 },
+          spawn: { x: -4.5, z: 11.2, yaw: Math.PI * 0.85 },
+          objectivePos: new THREE.Vector3(2.8, 0, -4.2),
+          objectiveTriggerDist: 3.1,
+          objectiveActionLabel: 'Examine Stone Altar',
+          story: {
+            subtitle: 'Chapter 1 • The First Covenant',
+            title: 'The Altar of Fieldstones',
+            body:
+              'Beyond the gates of Eden, the faithful marked their gratitude with unhewn stones gathered from the hillside. Standing before this quiet stone cairn, remember that every step of pilgrimage begins with an act of remembrance and trust.',
+            scripture: '“Build an altar of earth or unhewn stone, and walk before Me in peace.”'
+          }
+        },
+
+        // -----------------------------------------------------------------------
+        // CHAPTER 2: LAVENDER VALLEY (Pure Story Level — Zero Tutorials)
+        // -----------------------------------------------------------------------
+        {
+          id: 2,
+          subtitle: 'Chapter 2',
+          name: 'Lavender Valley',
+          shortTitle: 'Chapter 2 • Lavender Valley',
+          ringAngle: RING_ANGLES[1],
+          skyDist: 48,
+          skyY: 6.2,
+          skyRadius: 8.6,
+          skyDepth: 13.5,
+          palette: {
+            hillA: 0xc8b2f0,
+            hillB: 0xdecdf7,
+            rockA: 0x594d70,
+            rockB: 0x433956,
+            trunk: 0x5d4a66,
+            canopy: [0x9f6bff, 0xc77dff, 0xe0aaff],
+            flowers: [0xf8f0ff, 0xffa6c9, 0xb892ff]
+          },
+          sky: { top: 0x87a9eb, mid: 0xdad2fb, horizon: 0xf7dfea, bottom: 0xc3b9de, fog: 0xe3dcf5 },
+          light: { hemiSky: 0xf6edff, hemiGround: 0x8a79a8, sun: 0xffecd6, sunIntensity: 1.3 },
+          spawn: { x: 5.5, z: 10.8, yaw: -Math.PI * 0.82 },
+          objectivePos: new THREE.Vector3(-3.2, 0, -3.5),
+          objectiveTriggerDist: 3.1,
+          objectiveActionLabel: 'Inspect Pilgrim Staff',
+          story: {
+            subtitle: 'Chapter 2 • The Journeying Promise',
+            title: 'Staff Beside the Grove',
+            body:
+              'Resting against the old lavender tree are a weathered shepherd’s staff and woven basket. Long journeys are rarely walked in comfort, yet the promise remains steady across every valley: you are never sent forth alone.',
+            scripture: '“Even though I walk through the valley, Your rod and Your staff comfort me.”'
+          }
+        },
+
+        // -----------------------------------------------------------------------
+        // CHAPTER 3: TURQUOISE BASIN (Pure Story Level — Zero Tutorials)
+        // -----------------------------------------------------------------------
+        {
+          id: 3,
+          subtitle: 'Chapter 3',
+          name: 'Turquoise Basin',
+          shortTitle: 'Chapter 3 • Turquoise Basin',
+          ringAngle: RING_ANGLES[2],
+          skyDist: 45,
+          skyY: 1.4,
+          skyRadius: 7.9,
+          skyDepth: 11.8,
+          palette: {
+            hillA: 0x8ae3d5,
+            hillB: 0xb1f0e6,
+            rockA: 0x3e5f66,
+            rockB: 0x2f494f,
+            trunk: 0x4b6366,
+            canopy: [0x2ec4b6, 0x64dfdf, 0x9bf6ff],
+            flowers: [0xffffff, 0xffe066, 0x80ffdb]
+          },
+          sky: { top: 0x76c7ef, mid: 0xc9f2f7, horizon: 0xe8f9ee, bottom: 0xb0d8df, fog: 0xd3f0f2 },
+          light: { hemiSky: 0xf0fcff, hemiGround: 0x6aa3a0, sun: 0xfff5dc, sunIntensity: 1.35 },
+          spawn: { x: 0.5, z: 11.5, yaw: Math.PI },
+          objectivePos: new THREE.Vector3(-2.6, 0, -2.4),
+          objectiveTriggerDist: 3.2,
+          objectiveActionLabel: 'Draw at the Stone Well',
+          story: {
+            subtitle: 'Chapter 3 • Living Water',
+            title: 'The Spring in the Basin',
+            body:
+              'Cool turquoise water gathers quietly in a stone-lined basin at the heart of the island, beside a clay water jar left on the rim. What refreshes the body also speaks to the deeper thirst of the soul.',
+            scripture: '“Whoever drinks the water I give will never thirst again.”'
+          }
+        },
+
+        // -----------------------------------------------------------------------
+        // CHAPTER 4: AMBER TERRACE (Pure Story Level — Zero Tutorials)
+        // -----------------------------------------------------------------------
+        {
+          id: 4,
+          subtitle: 'Chapter 4',
+          name: 'Amber Terrace',
+          shortTitle: 'Chapter 4 • Amber Terrace',
+          ringAngle: RING_ANGLES[3],
+          skyDist: 49,
+          skyY: 5.0,
+          skyRadius: 8.4,
+          skyDepth: 13.0,
+          palette: {
+            hillA: 0xf5d084,
+            hillB: 0xfae1a8,
+            rockA: 0x76583b,
+            rockB: 0x59412b,
+            trunk: 0x704c33,
+            canopy: [0xff9f1c, 0xffbf69, 0xffe066],
+            flowers: [0xfff8e1, 0xff9f68, 0xffd166]
+          },
+          sky: { top: 0x82b8ea, mid: 0xfbe3b8, horizon: 0xffe6bd, bottom: 0xd9c5a8, fog: 0xf2e3c7 },
+          light: { hemiSky: 0xfff6e3, hemiGround: 0xa68955, sun: 0xffe7ba, sunIntensity: 1.4 },
+          spawn: { x: -5.2, z: 10.6, yaw: Math.PI * 0.86 },
+          objectivePos: new THREE.Vector3(3.4, 0, -3.2),
+          objectiveTriggerDist: 3.2,
+          objectiveActionLabel: 'Gather Harvest Sheaves',
+          story: {
+            subtitle: 'Chapter 4 • Patient Labor',
+            title: 'The Harvest Terrace',
+            body:
+              'Bound sheaves of golden grain rest along the sunlit terrace beside a simple wooden fork. Seed sown in quiet seasons ripens in its appointed hour, feeding many hands at the table.',
+            scripture: '“Those who sow in patience shall reap with songs of joy.”'
+          }
+        },
+
+        // -----------------------------------------------------------------------
+        // CHAPTER 5: SAKURA CREST (Pure Story Level — Zero Tutorials)
+        // -----------------------------------------------------------------------
+        {
+          id: 5,
+          subtitle: 'Chapter 5',
+          name: 'Sakura Crest',
+          shortTitle: 'Chapter 5 • Sakura Crest',
+          ringAngle: RING_ANGLES[4],
+          skyDist: 46,
+          skyY: 2.6,
+          skyRadius: 8.1,
+          skyDepth: 12.2,
+          palette: {
+            hillA: 0xf6b8cf,
+            hillB: 0xfad2e0,
+            rockA: 0x6b4958,
+            rockB: 0x513643,
+            trunk: 0x664552,
+            canopy: [0xff5c97, 0xff8cb6, 0xffbfd6],
+            flowers: [0xfff7fa, 0xff7aa8, 0xffd6e4]
+          },
+          sky: { top: 0x8dbbf0, mid: 0xf8d9e8, horizon: 0xffe5df, bottom: 0xd8c2d2, fog: 0xf3dce6 },
+          light: { hemiSky: 0xfff2f6, hemiGround: 0xa47488, sun: 0xffe9dc, sunIntensity: 1.35 },
+          spawn: { x: 0, z: 12.0, yaw: Math.PI },
+          objectivePos: new THREE.Vector3(0, 0, -4.6),
+          objectiveTriggerDist: 3.2,
+          objectiveActionLabel: 'Pause at Wayside Cross',
+          story: {
+            subtitle: 'Chapter 5 • Dawn Restored',
+            title: 'The Wayside Cross',
+            body:
+              'At the crest of the blossom hill stands a simple wooden wayside cross overlooking the open sky. What was lost in the garden is healed through faithful love—and every island of the journey now lies open before you.',
+            scripture: '“I will walk among you and be your God, and you shall be My people.”'
+          }
+        }
+      ];
+
+      // Assign procedural terrain height & collision functions to Chapters 1-5
+      CHAPTERS.forEach((ch) => {
+        if (ch.id === 0) return;
+        const idx = ch.id;
+        const getChapR = (ang) =>
+          16.8 +
+          1.45 * Math.sin(ang * 3 + idx * 1.1) +
+          0.85 * Math.cos(ang * 5 - idx * 0.7);
+        const getChapRim = (ang) => -0.3 + 0.4 * Math.sin(ang * 4 + idx);
+        const getChapH = (x, z) => {
+          const r = Math.hypot(x, z);
+          const ang = Math.atan2(z, x);
+          const R = getChapR(ang);
+          const t = Math.min(1, r / R);
+          let shape = 0;
+          if (idx === 1) {
+            // Coral Ridge: sweeping northeast crest
+            shape = 1.9 * Math.exp(-((x - 2.2) ** 2 + (z + 3.4) ** 2) / 38);
+          } else if (idx === 2) {
+            // Lavender Valley: twin knolls with valley saddle
+            shape =
+              1.65 * Math.exp(-((x - 5.5) ** 2 + (z + 1) ** 2) / 24) +
+              1.65 * Math.exp(-((x + 5.5) ** 2 + (z - 1) ** 2) / 24);
+          } else if (idx === 3) {
+            // Turquoise Basin: gentle rim with sunken spring pool at (-2.6, -2.4)
+            const dPool = Math.hypot(x + 2.6, z + 2.4);
+            shape = 1.45 * Math.exp(-(r * r) / 72) - 1.35 * Math.exp(-(dPool * dPool) / 14);
+          } else if (idx === 4) {
+            // Amber Terrace: stepped terrace slope
+            shape = 1.6 * smoothstep(-8, 7, -z) + 0.5 * Math.sin(x * 0.35);
+          } else {
+            // Sakura Crest: ascending hill toward north cross
+            shape = 2.4 * Math.exp(-(x * x + (z + 4.5) ** 2) / 48);
+          }
+          const ripples = 0.65 * Math.sin(x * 0.24 + idx) * Math.cos(z * 0.22 - idx);
+          return getChapRim(ang) + (0.85 + shape + ripples) * (1 - Math.pow(t, 2.7));
+        };
+        ch.getPlayableRadius = getChapR;
+        ch.getPlayableRimY = getChapRim;
+        ch.getHeight = getChapH;
+        ch.clampPlayer = (nx, nz) => {
+          const ang = Math.atan2(nz, nx);
+          const maxR = getChapR(ang) - 1.2;
+          const r = Math.hypot(nx, nz);
+          if (r > maxR) {
+            nx = (nx / r) * maxR;
+            nz = (nz / r) * maxR;
+          }
+          return [nx, nz];
+        };
+      });
+
+      // =========================================================================
+      // 6. DYNAMIC LEVEL SCENE CONTAINERS & BUILDERS
+      // =========================================================================
+      let activeChapterId = 0;
+      let activeLevelGroup = null;
+      let treeOfKnowledgeGroup = null;
+      let skyChapterHitTargets = [];
+      let skyChapterGroups = [];
+      let edenWaterfallMeshes = [];
+      let edenMistDrops = [];
+      let edenPetals = [];
+      let edenSheepList = [];
+      let chapterTreesRefs = [];
+
+      function disposeGroup(group) {
+        if (!group) return;
+        scene.remove(group);
+        group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+            else if (obj.material !== turquoiseWaterMat) obj.material.dispose();
+          }
+        });
+      }
+
+      function createSheep(parentGroup, startX, startZ, yaw) {
+        const root = new THREE.Group();
+        const woolMat = new THREE.MeshStandardMaterial({ color: 0xfaf2e4, roughness: 0.92, flatShading: true });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x2e2625, roughness: 0.82, flatShading: true });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff8ef });
+
+        const bodyGroup = new THREE.Group();
+        bodyGroup.position.y = 0.62;
+        root.add(bodyGroup);
+
+        const puffGeo = new THREE.IcosahedronBufferGeometry(0.42, 1);
+        const coreWool = new THREE.Mesh(puffGeo, woolMat);
+        coreWool.scale.set(1.05, 0.9, 1.35);
+        coreWool.castShadow = true;
+        coreWool.receiveShadow = true;
+        bodyGroup.add(coreWool);
+
+        [
+          [0.2, 0.06, 0.16, 0.72],
+          [-0.2, 0.06, 0.16, 0.72],
+          [0.18, 0.04, -0.22, 0.74],
+          [-0.18, 0.04, -0.22, 0.74],
+          [0, 0.22, 0.02, 0.78]
+        ].forEach(([ox, oy, oz, sc]) => {
+          const p = new THREE.Mesh(puffGeo, woolMat);
+          p.position.set(ox, oy, oz);
+          p.scale.setScalar(sc);
+          p.castShadow = true;
+          bodyGroup.add(p);
+        });
+
+        const tail = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.14, 0), woolMat);
+        tail.position.set(0, 0.08, -0.58);
+        bodyGroup.add(tail);
+
+        const legGeo = new THREE.CylinderBufferGeometry(0.065, 0.052, 0.44, 6);
+        legGeo.translate(0, -0.22, 0);
+        const legs = [
+          [-0.21, 0.44, 0.28],
+          [0.21, 0.44, 0.28],
+          [-0.21, 0.44, -0.28],
+          [0.21, 0.44, -0.28]
+        ].map(([lx, ly, lz]) => {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(lx, ly, lz);
+          const legMesh = new THREE.Mesh(legGeo, darkMat);
+          legMesh.castShadow = true;
+          legPivot.add(legMesh);
+          root.add(legPivot);
+          return legPivot;
+        });
+
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 0.76, 0.56);
+        root.add(headPivot);
+
+        const skull = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.24, 1), darkMat);
+        skull.scale.set(0.92, 0.92, 1.24);
+        skull.position.set(0, 0, 0.1);
+        skull.castShadow = true;
+        headPivot.add(skull);
+
+        const headTuft = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.16, 0), woolMat);
+        headTuft.position.set(0, 0.2, 0.04);
+        headTuft.scale.set(1.05, 0.65, 0.95);
+        headPivot.add(headTuft);
+
+        const earGeo = new THREE.BoxBufferGeometry(0.18, 0.07, 0.1);
+        const leftEar = new THREE.Mesh(earGeo, darkMat);
+        leftEar.position.set(-0.22, 0.06, 0.02);
+        leftEar.rotation.z = 0.42;
+        headPivot.add(leftEar);
+
+        const rightEar = new THREE.Mesh(earGeo, darkMat);
+        rightEar.position.set(0.22, 0.06, 0.02);
+        rightEar.rotation.z = -0.42;
+        headPivot.add(rightEar);
+
+        const eyeGeo = new THREE.SphereBufferGeometry(0.032, 6, 6);
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        leftEye.position.set(-0.11, 0.06, 0.29);
+        const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+        rightEye.position.set(0.11, 0.06, 0.29);
+        headPivot.add(leftEye, rightEye);
+
+        root.position.set(startX, getEdenHeight(startX, startZ), startZ);
+        root.rotation.y = yaw;
+        parentGroup.add(root);
+
+        edenSheepList.push({
+          root,
+          legs,
+          headPivot,
+          bodyGroup,
+          homeX: startX,
+          homeZ: startZ,
+          targetX: startX,
+          targetZ: startZ,
+          state: 'graze',
+          timer: 1.5 + Math.random() * 3.0,
+          walkPhase: Math.random() * Math.PI * 2
+        });
+      }
+
+      // Build Chapter 0: Garden of Eden
+      function buildEdenLevel() {
+        const group = new THREE.Group();
+        edenWaterfallMeshes = [];
+        edenMistDrops = [];
+        edenPetals = [];
+        edenSheepList = [];
+        skyChapterHitTargets = [];
+        skyChapterGroups = [];
+
+        // 1. Main Eden Floating Island (Mint-green rolling hills fused to jagged brown rock underside)
+        const edenMint1 = new THREE.Color(0x95e3b4);
+        const edenMint2 = new THREE.Color(0xb2efc4);
+        const edenMintDeep = new THREE.Color(0x7ad09d);
+        const edenMossGold = new THREE.Color(0xc5e898);
+        const edenSand = new THREE.Color(0xe6d5b2);
+        const rockBrown1 = new THREE.Color(0x7c543e);
+        const rockBrown2 = new THREE.Color(0x634130);
+        const rockBrown3 = new THREE.Color(0x93684f);
+        const rockRimBlend = new THREE.Color(0x886b4a);
+
+        const edenMesh = buildSeamlessIslandMesh({
+          ringsTop: 24,
+          ringsBot: 14,
+          segments: 80,
+          getRadius: getEdenRadius,
+          getTopY: (x, z) => getEdenHeight(x, z),
+          getRimY: getEdenRimY,
+          botDepth: 23.5,
+          jaggedScale: 2.35,
+          topColorFn: (cx, cy, cz, u, out) => {
+            const r = Math.hypot(cx, cz);
+            const dStream = r > 2.0 ? getEdenNearestStreamDistance(cx, cz) : 99;
+            const wave = 0.5 + 0.5 * Math.sin(cx * 0.25 + cz * 0.2);
+
+            out.copy(edenMint1).lerp(edenMint2, wave * 0.75);
+            if (cy < 0.2) out.lerp(edenMintDeep, 0.38);
+            if (r < 6.5) out.lerp(edenMossGold, (1 - r / 6.5) * 0.45);
+            if (dStream < 2.1 && r > 2.1) {
+              const bank = 1 - smoothstep(0.55, 2.1, dStream);
+              out.lerp(edenSand, bank * 0.68);
+            }
+            if (u > 0.88) out.lerp(rockRimBlend, ((u - 0.88) / 0.12) * 0.35);
+          },
+          botColorFn: (cx, cy, cz, v, out) => {
+            const n = 0.5 + 0.5 * Math.sin(cx * 0.45 - cy * 0.35 + cz * 0.4);
+            out.copy(rockBrown1).lerp(rockBrown2, v * 0.65);
+            out.lerp(rockBrown3, n * 0.45);
+            if (v < 0.12) out.lerp(edenMintDeep, (1 - v / 0.12) * 0.28);
+          }
+        });
+        group.add(edenMesh);
+
+        // 2. Huge Twisted Tree of Life in the center
+        const treeGroup = new THREE.Group();
+        treeGroup.position.set(0, getEdenHeight(0, 0) - 0.4, 0);
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x7d533d, roughness: 0.9, flatShading: true });
+
+        for (let s = 0; s < 4; s++) {
+          const baseAng = (s / 4) * Math.PI * 2 + 0.35;
+          const pts = [];
+          const steps = 9;
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            let rad = 1.65 * (1 - t) + 0.55;
+            if (k === 0) rad = 3.2;
+            const twist = baseAng + t * Math.PI * 1.65;
+            const y = k === 0 ? -0.6 : t * 10.6;
+            pts.push(new THREE.Vector3(Math.cos(twist) * rad, y, Math.sin(twist) * rad));
+          }
+          const mesh = new THREE.Mesh(
+            createTaperedTubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 7, 1.15, 0.42),
+            barkMat
+          );
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          treeGroup.add(mesh);
+
+          for (let b = 0; b < 2; b++) {
+            const branchAng = baseAng + Math.PI * 1.45 + (b === 0 ? -0.42 : 0.45);
+            const startPt = pts[steps - 1].clone();
+            const bLen = 6.2 + b * 1.6;
+            const bPts = [
+              startPt,
+              new THREE.Vector3(
+                startPt.x + Math.cos(branchAng) * bLen * 0.45,
+                startPt.y + 2.2 + b * 0.6,
+                startPt.z + Math.sin(branchAng) * bLen * 0.45
+              ),
+              new THREE.Vector3(
+                startPt.x + Math.cos(branchAng + 0.22) * bLen,
+                startPt.y + 3.8 + b * 1.2,
+                startPt.z + Math.sin(branchAng + 0.22) * bLen
+              )
+            ];
+            const bMesh = new THREE.Mesh(
+              createTaperedTubeGeometry(new THREE.CatmullRomCurve3(bPts), 12, 6, 0.48, 0.14),
+              barkMat
+            );
+            bMesh.castShadow = true;
+            treeGroup.add(bMesh);
+          }
+        }
+
+        const coreMesh = new THREE.Mesh(
+          createTaperedTubeGeometry(
+            new THREE.CatmullRomCurve3([
+              new THREE.Vector3(0, -0.5, 0),
+              new THREE.Vector3(0.35, 3.8, -0.25),
+              new THREE.Vector3(-0.3, 7.6, 0.3),
+              new THREE.Vector3(0, 11.2, 0)
+            ]),
+            14,
+            7,
+            1.55,
+            0.72
+          ),
+          barkMat
+        );
+        coreMesh.castShadow = true;
+        coreMesh.receiveShadow = true;
+        treeGroup.add(coreMesh);
+
+        const canopyPalette = [0xffd166, 0xffbe55, 0xffa07a, 0xffb58a, 0xff85a1, 0xffa6c1];
+        const canopyMats = canopyPalette.map(
+          hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.74, flatShading: true })
+        );
+        const puffGeo = new THREE.IcosahedronBufferGeometry(1, 1);
+        const clusterSpecs = [];
+        for (let i = 0; i < 28; i++) {
+          const ang = (i / 28) * Math.PI * 2 + (i % 2) * 0.15;
+          const ring = i % 3;
+          const rad = 3.2 + ring * 2.4 + Math.sin(i * 2.1) * 0.8;
+          const y = 12.2 + (2 - ring) * 1.45 + Math.cos(i * 1.7) * 0.8;
+          clusterSpecs.push({ x: Math.cos(ang) * rad, y, z: Math.sin(ang) * rad, s: 2.5 + Math.random() * 1.65 });
+        }
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const rad = i < 4 ? 0.9 : 2.6;
+          const y = i < 4 ? 17.5 + Math.random() * 1.1 : 15.6 + Math.random() * 1.2;
+          clusterSpecs.push({ x: Math.cos(ang) * rad, y, z: Math.sin(ang) * rad, s: 2.7 + Math.random() * 1.5 });
+        }
+        clusterSpecs.forEach((c, idx) => {
+          const puff = new THREE.Mesh(puffGeo, canopyMats[idx % canopyMats.length]);
+          puff.position.set(c.x, c.y, c.z);
+          puff.scale.set(c.s * 1.18, c.s * 0.88, c.s * 1.12);
+          puff.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+          puff.castShadow = true;
+          puff.receiveShadow = true;
+          treeGroup.add(puff);
+        });
+
+        // Subtle falling tree petals (grounded natural breeze)
+        const petalGeo = new THREE.PlaneBufferGeometry(0.24, 0.16);
+        const petalMats = [0xffd166, 0xffa6c1, 0xffb38a].map(
+          hex => new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+        );
+        for (let i = 0; i < 40; i++) {
+          const p = new THREE.Mesh(petalGeo, petalMats[i % petalMats.length]);
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 2.5 + Math.random() * 8.5;
+          const y = 3.0 + Math.random() * 13.0;
+          p.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+          p.userData = {
+            ang,
+            rad,
+            y,
+            fallSpeed: 0.45 + Math.random() * 0.5,
+            swirlSpeed: 0.25 + Math.random() * 0.3,
+            phase: Math.random() * Math.PI * 2
+          };
+          treeGroup.add(p);
+          edenPetals.push(p);
+        }
+        group.add(treeGroup);
+
+        // 3. FOUR DISTINCT BRIGHT TURQUOISE-BLUE (#38cfff) RIVERS & WATERFALLS
+        //    Springing directly from Tree of Life roots and cascading toward chapter islands 1-4
+        const foamGeo = new THREE.IcosahedronBufferGeometry(0.5, 1);
+        const foamMat = new THREE.MeshStandardMaterial({
+          color: 0xf4fcff,
+          roughness: 0.86,
+          transparent: true,
+          opacity: 0.82,
+          flatShading: true
+        });
+
+        FOUR_RIVER_ANGLES.forEach((baseAngle, rIdx) => {
+          const streamPts = [];
+          const rimR = getEdenRadius(baseAngle);
+          for (let i = 0; i <= 20; i++) {
+            const t = i / 20;
+            const r = 1.9 + t * (rimR - 1.6); // Springs directly from Tree of Life roots
+            const ang = getEdenRiverCenterAngle(r, baseAngle, rIdx);
+            const x = Math.cos(ang) * r;
+            const z = Math.sin(ang) * r;
+            const y = getEdenHeight(x, z) + 0.32;
+            streamPts.push(new THREE.Vector3(x, y, z));
+          }
+
+          const sPos = [];
+          const sUv = [];
+          const sIdx = [];
+          for (let i = 0; i < streamPts.length; i++) {
+            const p = streamPts[i];
+            const next = streamPts[Math.min(i + 1, streamPts.length - 1)];
+            const prev = streamPts[Math.max(i - 1, 0)];
+            const dir = new THREE.Vector3().subVectors(next, prev).normalize();
+            const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+            const vFrac = i / (streamPts.length - 1);
+            const w = 0.72 + 0.88 * vFrac;
+            sPos.push(
+              p.x - side.x * w, p.y, p.z - side.z * w,
+              p.x + side.x * w, p.y, p.z + side.z * w
+            );
+            sUv.push(0, vFrac * 3.0, 1, vFrac * 3.0);
+            if (i < streamPts.length - 1) {
+              const b = i * 2;
+              sIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+            }
+          }
+          const streamGeo = new THREE.BufferGeometry();
+          streamGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+          streamGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+          streamGeo.setIndex(sIdx);
+          streamGeo.computeVertexNormals();
+          group.add(new THREE.Mesh(streamGeo, turquoiseWaterMat));
+
+          // Waterfall aligned with surrounding chapter island direction
+          const outlet = streamPts[streamPts.length - 1];
+          const outDir = new THREE.Vector3(Math.cos(baseAngle), 0, Math.sin(baseAngle)).normalize();
+          const outSide = new THREE.Vector3(-outDir.z, 0, outDir.x);
+
+          const wfSegsY = 16;
+          const wfSegsX = 6;
+          const wfWidth = 3.2;
+          const wfHeight = 24.5;
+          const wfPos = [];
+          const wfUv = [];
+          const wfBase = [];
+          const wfIdx = [];
+
+          for (let iy = 0; iy <= wfSegsY; iy++) {
+            const v = iy / wfSegsY;
+            const arcOut = Math.sin(Math.min(1, v * 2.2) * Math.PI * 0.5) * 2.1 + v * 1.0;
+            const dropY = outlet.y - Math.pow(v, 1.32) * wfHeight;
+            for (let ix = 0; ix <= wfSegsX; ix++) {
+              const ux = ix / wfSegsX;
+              const u = ux - 0.5;
+              const spread = 1 + v * 0.26;
+              const wx = outlet.x + outDir.x * arcOut + outSide.x * u * wfWidth * spread;
+              const wz = outlet.z + outDir.z * arcOut + outSide.z * u * wfWidth * spread;
+              wfPos.push(wx, dropY, wz);
+              wfUv.push(ux, v * 3.5);
+              wfBase.push(wx, dropY, wz, v, u);
+            }
+          }
+          for (let iy = 0; iy < wfSegsY; iy++) {
+            for (let ix = 0; ix < wfSegsX; ix++) {
+              const a = iy * (wfSegsX + 1) + ix;
+              const b = a + 1;
+              const c = a + (wfSegsX + 1);
+              const d = c + 1;
+              wfIdx.push(a, c, b, b, c, d);
+            }
+          }
+
+          const wfGeo = new THREE.BufferGeometry();
+          wfGeo.setAttribute('position', new THREE.Float32BufferAttribute(wfPos, 3));
+          wfGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wfUv, 2));
+          wfGeo.setIndex(wfIdx);
+          wfGeo.computeVertexNormals();
+          const wfMesh = new THREE.Mesh(wfGeo, turquoiseWaterMat);
+          wfMesh.userData = { base: wfBase, outDir };
+          group.add(wfMesh);
+          edenWaterfallMeshes.push(wfMesh);
+
+          // Foam puffs at waterfall lip and mist base
+          for (let mIdx = 0; mIdx < 7; mIdx++) {
+            const isLip = mIdx < 3;
+            const m = new THREE.Mesh(foamGeo, foamMat);
+            const lateral = (Math.random() - 0.5) * 2.6;
+            const baseY = isLip ? outlet.y - 0.12 : outlet.y - wfHeight + 1.4 + Math.random() * 2.5;
+            const forward = isLip ? 0.55 + Math.random() * 0.7 : 2.5 + Math.random() * 1.4;
+            m.position.set(
+              outlet.x + outDir.x * forward + outSide.x * lateral,
+              baseY,
+              outlet.z + outDir.z * forward + outSide.z * lateral
+            );
+            const sc = isLip ? 0.6 + Math.random() * 0.45 : 1.0 + Math.random() * 1.2;
+            m.scale.setScalar(sc);
+            m.userData = {
+              basePos: m.position.clone(),
+              phase: Math.random() * Math.PI * 2,
+              speed: 1.5 + Math.random() * 1.4,
+              baseScale: sc
+            };
+            group.add(m);
+            edenMistDrops.push(m);
+          }
+        });
+
+        // 4. TREE OF KNOWLEDGE IN THE EASTERN GROVE
+        //    Hidden on the WALK WITH HIM title screen (visible = false), revealed on START!
+        const groveGroup = new THREE.Group();
+        const kY = getEdenHeight(KNOWLEDGE_GROVE_POS.x, KNOWLEDGE_GROVE_POS.z);
+        groveGroup.position.set(KNOWLEDGE_GROVE_POS.x, kY - 0.15, KNOWLEDGE_GROVE_POS.z);
+
+        const darkBarkMat = new THREE.MeshStandardMaterial({
+          color: 0x33201e,
+          roughness: 0.92,
+          flatShading: true
+        });
+
+        // Dark twisted intertwined trunk
+        for (let s = 0; s < 3; s++) {
+          const ang = (s / 3) * Math.PI * 2;
+          const pts = [];
+          for (let k = 0; k <= 7; k++) {
+            const t = k / 7;
+            const r = k === 0 ? 1.45 : 0.72 * (1 - t) + 0.25;
+            const tw = ang + t * Math.PI * 1.45;
+            pts.push(new THREE.Vector3(Math.cos(tw) * r, k === 0 ? -0.35 : t * 5.6, Math.sin(tw) * r));
+          }
+          const tMesh = new THREE.Mesh(
+            createTaperedTubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 6, 0.56, 0.2),
+            darkBarkMat
+          );
+          tMesh.castShadow = true;
+          groveGroup.add(tMesh);
+
+          // Spreading lower boughs for forbidden fruit
+          const bAng = ang + 1.1;
+          const topPt = pts[pts.length - 1];
+          const bPts = [
+            topPt.clone(),
+            new THREE.Vector3(Math.cos(bAng) * 2.1, 5.9, Math.sin(bAng) * 2.1),
+            new THREE.Vector3(Math.cos(bAng + 0.2) * 3.1, 5.4, Math.sin(bAng + 0.2) * 3.1)
+          ];
+          const bMesh = new THREE.Mesh(
+            createTaperedTubeGeometry(new THREE.CatmullRomCurve3(bPts), 10, 5, 0.24, 0.08),
+            darkBarkMat
+          );
+          bMesh.castShadow = true;
+          groveGroup.add(bMesh);
+        }
+
+        // Deep crimson-and-emerald foliage
+        const foliagePalette = [0x8f1d35, 0xa8243b, 0x1b5e3c, 0x24724a, 0x70162b];
+        const kMats = foliagePalette.map(
+          hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, flatShading: true })
+        );
+        const kPuffGeo = new THREE.IcosahedronBufferGeometry(1, 1);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const ring = i % 2;
+          const rad = ring === 0 ? 1.55 : 2.75;
+          const py = ring === 0 ? 6.9 + Math.sin(i) * 0.4 : 5.7 + Math.cos(i) * 0.45;
+          const sc = ring === 0 ? 1.75 : 1.45;
+          const m = new THREE.Mesh(kPuffGeo, kMats[i % kMats.length]);
+          m.position.set(Math.cos(ang) * rad, py, Math.sin(ang) * rad);
+          m.scale.set(sc * 1.15, sc * 0.85, sc);
+          m.rotation.set(i, i * 0.7, 0);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          groveGroup.add(m);
+        }
+        const kCrown = new THREE.Mesh(kPuffGeo, kMats[2]);
+        kCrown.position.set(0, 7.8, 0);
+        kCrown.scale.set(2.1, 1.5, 2.0);
+        kCrown.castShadow = true;
+        groveGroup.add(kCrown);
+
+        // Forbidden fruit hanging visibly from lower boughs (physically grounded, no glow)
+        const fruitGeo = new THREE.SphereBufferGeometry(0.22, 10, 8);
+        const fruitMat = new THREE.MeshStandardMaterial({
+          color: 0xd92645,
+          roughness: 0.32,
+          metalness: 0.05
+        });
+        const stemGeo = new THREE.CylinderBufferGeometry(0.02, 0.025, 0.18, 5);
+        const fruitSpots = [
+          [2.1, 4.75, 0.8],
+          [-1.8, 4.65, 1.4],
+          [0.9, 4.55, -2.2],
+          [-2.2, 4.85, -1.1],
+          [2.5, 4.95, -0.7],
+          [-0.4, 4.7, 2.3],
+          [1.4, 5.1, 1.8]
+        ];
+        fruitSpots.forEach(([fx, fy, fz]) => {
+          const fruit = new THREE.Mesh(fruitGeo, fruitMat);
+          fruit.position.set(fx, fy, fz);
+          fruit.scale.set(1.0, 1.08, 1.0);
+          fruit.castShadow = true;
+          groveGroup.add(fruit);
+
+          const st = new THREE.Mesh(stemGeo, darkBarkMat);
+          st.position.set(fx, fy + 0.25, fz);
+          groveGroup.add(st);
+        });
+
+        // Grounded mossy boulders framing the eastern grove
+        const groveStoneGeo = new THREE.IcosahedronBufferGeometry(0.75, 0);
+        const groveStoneMat = new THREE.MeshStandardMaterial({ color: 0x6f756a, roughness: 0.9, flatShading: true });
+        [
+          [2.4, -2.2, 1.1],
+          [-2.1, -2.4, 0.85],
+          [2.9, 1.9, 0.9]
+        ].forEach(([sx, sz, sc], idx) => {
+          const st = new THREE.Mesh(groveStoneGeo, groveStoneMat);
+          const sy = getEdenHeight(KNOWLEDGE_GROVE_POS.x + sx, KNOWLEDGE_GROVE_POS.z + sz) - kY + 0.15;
+          st.position.set(sx, sy, sz);
+          st.scale.set(sc * 1.2, sc * 0.72, sc);
+          st.rotation.y = idx * 1.4;
+          st.castShadow = true;
+          st.receiveShadow = true;
+          groveGroup.add(st);
+        });
+
+        // Hidden on title screen; revealed when START is tapped!
+        groveGroup.visible = gameState !== 'title';
+        group.add(groveGroup);
+        treeOfKnowledgeGroup = groveGroup;
+
+        // 5. Wildflowers across Eden hills (keeping clear of rivers & trunks)
+        const flowerSpots = [];
+        for (let i = 0; i < 440 && flowerSpots.length < 230; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const maxR = getEdenRadius(ang) - 1.8;
+          const r = 4.6 + Math.sqrt(Math.random()) * (maxR - 4.6);
+          const x = Math.cos(ang) * r;
+          const z = Math.sin(ang) * r;
+          if (getEdenNearestStreamDistance(x, z) < 2.2) continue;
+          if (Math.hypot(x - KNOWLEDGE_GROVE_POS.x, z - KNOWLEDGE_GROVE_POS.z) < 3.4) continue;
+          flowerSpots.push({
+            x,
+            y: getEdenHeight(x, z),
+            z,
+            scale: 0.72 + Math.random() * 0.55,
+            rot: Math.random() * Math.PI * 2
+          });
+        }
+        buildWildflowers(group, flowerSpots, [0xff8fab, 0xffe066, 0xc8a2ff, 0xfff9f0, 0xff9f7a]);
+
+        // 6. 4 Low-Poly Sheep with 4 legs and dark heads
+        createSheep(group, -8.5, 6.2, 0.8);
+        createSheep(group, -6.2, -9.8, -1.2);
+        createSheep(group, 8.2, -10.5, 2.4);
+        createSheep(group, 3.8, 12.2, -2.5);
+
+        // 7. 5 Surrounding Floating Colored Chapter Islands in a Sky Ring (Zero flat platforms)
+        for (let id = 1; id <= 5; id++) {
+          const ch = CHAPTERS[id];
+          const islGroup = new THREE.Group();
+          islGroup.position.set(
+            Math.cos(ch.ringAngle) * ch.skyDist,
+            ch.skyY,
+            Math.sin(ch.ringAngle) * ch.skyDist
+          );
+
+          const cHillA = new THREE.Color(ch.palette.hillA);
+          const cHillB = new THREE.Color(ch.palette.hillB);
+          const cRockA = new THREE.Color(ch.palette.rockA);
+          const cRockB = new THREE.Color(ch.palette.rockB);
+
+          const getSkyR = (ang) =>
+            ch.skyRadius + 0.95 * Math.sin(ang * 3 + id * 1.3) + 0.55 * Math.cos(ang * 5 - id * 0.7);
+          const getSkyRim = (ang) => -0.25 + 0.35 * Math.sin(ang * 4 + id);
+          const getSkyTop = (x, z, u, ang) => {
+            const r = Math.hypot(x, z);
+            const mound = 1.65 * Math.exp(-(r * r) / 14);
+            const undulate = 0.62 * Math.sin(x * 0.45 + id) * Math.cos(z * 0.42 - id);
+            return getSkyRim(ang) + (0.65 + mound + undulate) * (1 - Math.pow(u, 2.5));
+          };
+
+          const skyMesh = buildSeamlessIslandMesh({
+            ringsTop: 10,
+            ringsBot: 9,
+            segments: 34,
+            getRadius: getSkyR,
+            getTopY: getSkyTop,
+            getRimY: getSkyRim,
+            botDepth: ch.skyDepth,
+            jaggedScale: 1.35,
+            topColorFn: (cx, cy, cz, u, out) => {
+              const w = 0.5 + 0.5 * Math.sin(cx * 0.5 + cz * 0.4);
+              out.copy(cHillA).lerp(cHillB, w * 0.8);
+            },
+            botColorFn: (cx, cy, cz, v, out) => {
+              out.copy(cRockA).lerp(cRockB, v * 0.75);
+            }
+          });
+          islGroup.add(skyMesh);
+
+          const cTree = createChapterTree(ch.palette.trunk, ch.palette.canopy, 1.0);
+          cTree.position.set(0, getSkyTop(0, 0, 0, 0) - 0.15, 0);
+          islGroup.add(cTree);
+
+          // Invisible tap hit sphere for selecting sky islands
+          const hitMesh = new THREE.Mesh(
+            new THREE.SphereBufferGeometry(ch.skyRadius * 1.28, 10, 8),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+          );
+          hitMesh.position.set(0, 2.5, 0);
+          hitMesh.userData.chapterId = id;
+          islGroup.add(hitMesh);
+          skyChapterHitTargets.push(hitMesh);
+
+          islGroup.userData = { baseY: ch.skyY, phase: id * 1.25, chapterId: id };
+          group.add(islGroup);
+          skyChapterGroups.push(islGroup);
+        }
+
+        return group;
+      }
+
+      // Build Playable Chapter Islands 1–5 (Full 3D levels with physically grounded objectives, zero tutorials)
+      function buildChapterLevel(chapterId) {
+        const ch = CHAPTERS[chapterId];
+        const group = new THREE.Group();
+        edenWaterfallMeshes = [];
+        edenMistDrops = [];
+        edenPetals = [];
+        edenSheepList = [];
+        skyChapterHitTargets = [];
+        skyChapterGroups = [];
+        chapterTreesRefs = [];
+
+        const cHillA = new THREE.Color(ch.palette.hillA);
+        const cHillB = new THREE.Color(ch.palette.hillB);
+        const cRockA = new THREE.Color(ch.palette.rockA);
+        const cRockB = new THREE.Color(ch.palette.rockB);
+
+        const islandMesh = buildSeamlessIslandMesh({
+          ringsTop: 20,
+          ringsBot: 12,
+          segments: 60,
+          getRadius: ch.getPlayableRadius,
+          getTopY: (x, z) => ch.getHeight(x, z),
+          getRimY: ch.getPlayableRimY,
+          botDepth: 19.5,
+          jaggedScale: 1.95,
+          topColorFn: (cx, cy, cz, u, out) => {
+            const w = 0.5 + 0.5 * Math.sin(cx * 0.35 + cz * 0.3);
+            out.copy(cHillA).lerp(cHillB, w * 0.8);
+          },
+          botColorFn: (cx, cy, cz, v, out) => {
+            out.copy(cRockA).lerp(cRockB, v * 0.72);
+          }
+        });
+        group.add(islandMesh);
+
+        // Chapter Trees arranged naturally around the hills
+        const treeCoords = [
+          [-5.5, -5.0, 1.15],
+          [6.4, -3.5, 0.95],
+          [-7.2, 4.2, 0.85],
+          [5.8, 5.4, 0.9]
+        ];
+        treeCoords.forEach(([tx, tz, sc]) => {
+          const t = createChapterTree(ch.palette.trunk, ch.palette.canopy, sc);
+          t.position.set(tx, ch.getHeight(tx, tz) - 0.15, tz);
+          group.add(t);
+          chapterTreesRefs.push(t);
+        });
+
+        // Wildflowers matching chapter palette
+        const spots = [];
+        for (let i = 0; i < 240 && spots.length < 130; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const maxR = ch.getPlayableRadius(ang) - 1.6;
+          const r = 2.0 + Math.sqrt(Math.random()) * (maxR - 2.0);
+          const x = Math.cos(ang) * r;
+          const z = Math.sin(ang) * r;
+          if (Math.hypot(x - ch.objectivePos.x, z - ch.objectivePos.z) < 2.2) continue;
+          spots.push({
+            x,
+            y: ch.getHeight(x, z),
+            z,
+            scale: 0.7 + Math.random() * 0.5,
+            rot: Math.random() * Math.PI * 2
+          });
+        }
+        buildWildflowers(group, spots, ch.palette.flowers);
+
+        // Natural fieldstone boulders
+        const rockGeo = new THREE.IcosahedronBufferGeometry(0.8, 0);
+        const rockMat = new THREE.MeshStandardMaterial({
+          color: ch.palette.rockA,
+          roughness: 0.9,
+          flatShading: true
+        });
+        for (let i = 0; i < 7; i++) {
+          const a = i * 0.95 + 0.4;
+          const dist = 6.5 + (i % 3) * 2.5;
+          const rx = Math.cos(a) * dist;
+          const rz = Math.sin(a) * dist;
+          const rm = new THREE.Mesh(rockGeo, rockMat);
+          rm.position.set(rx, ch.getHeight(rx, rz) + 0.1, rz);
+          rm.scale.set(0.9 + (i % 2) * 0.4, 0.62, 0.85);
+          rm.rotation.set(i * 0.5, a, 0.2);
+          rm.castShadow = true;
+          rm.receiveShadow = true;
+          group.add(rm);
+        }
+
+        // Physically Grounded Interactive Story Objective (NO glow outlines, beams, or auras)
+        const ox = ch.objectivePos.x;
+        const oz = ch.objectivePos.z;
+        const oy = ch.getHeight(ox, oz);
+        const objGroup = new THREE.Group();
+        objGroup.position.set(ox, oy, oz);
+
+        if (chapterId === 1) {
+          // Chapter 1: Unhewn Stone Cairn / Altar
+          const stMat = new THREE.MeshStandardMaterial({ color: 0x8b7e78, roughness: 0.92, flatShading: true });
+          const sGeo = new THREE.IcosahedronBufferGeometry(0.55, 0);
+          [
+            [0, 0.25, 0, 1.35, 0.65, 1.2],
+            [-0.4, 0.55, 0.25, 0.85, 0.55, 0.85],
+            [0.42, 0.55, -0.15, 0.85, 0.55, 0.8],
+            [0.05, 0.95, 0.04, 0.95, 0.55, 0.9],
+            [0, 1.32, 0, 0.62, 0.45, 0.6]
+          ].forEach(([px, py, pz, sx, sy, sz], i) => {
+            const m = new THREE.Mesh(sGeo, stMat);
+            m.position.set(px, py, pz);
+            m.scale.set(sx, sy, sz);
+            m.rotation.y = i * 1.1;
+            m.castShadow = true;
+            m.receiveShadow = true;
+            objGroup.add(m);
+          });
+        } else if (chapterId === 2) {
+          // Chapter 2: Shepherd's Wooden Staff & Woven Basket
+          const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4733, roughness: 0.88, flatShading: true });
+          const basketMat = new THREE.MeshStandardMaterial({ color: 0xc9a36b, roughness: 0.9, flatShading: true });
+          const staffCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-0.35, 0, 0.1),
+            new THREE.Vector3(-0.15, 0.95, 0.05),
+            new THREE.Vector3(-0.02, 1.85, 0),
+            new THREE.Vector3(0.24, 2.02, 0),
+            new THREE.Vector3(0.32, 1.82, 0)
+          ]);
+          const staff = new THREE.Mesh(createTaperedTubeGeometry(staffCurve, 14, 6, 0.055, 0.045), woodMat);
+          staff.castShadow = true;
+          objGroup.add(staff);
+
+          const basket = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.42, 0.3, 0.52, 8), basketMat);
+          basket.position.set(0.45, 0.26, 0.28);
+          basket.castShadow = true;
+          objGroup.add(basket);
+        } else if (chapterId === 3) {
+          // Chapter 3: Turquoise Spring Pool + Stone Well Rim & Clay Jar
+          const poolGeo = new THREE.CircleBufferGeometry(3.2, 24);
+          poolGeo.rotateX(-Math.PI * 0.5);
+          const poolMesh = new THREE.Mesh(poolGeo, turquoiseWaterMat);
+          poolMesh.position.set(0, 0.24, 0);
+          objGroup.add(poolMesh);
+
+          const rimMat = new THREE.MeshStandardMaterial({ color: 0x7b898c, roughness: 0.92, flatShading: true });
+          const wellWall = new THREE.Mesh(new THREE.CylinderBufferGeometry(1.05, 1.15, 0.72, 10, 1, true), rimMat);
+          wellWall.position.set(1.5, 0.45, 1.2);
+          wellWall.castShadow = true;
+          objGroup.add(wellWall);
+
+          const clayMat = new THREE.MeshStandardMaterial({ color: 0xc67453, roughness: 0.8, flatShading: true });
+          const jar = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.18, 0.26, 0.55, 8), clayMat);
+          jar.position.set(0.65, 0.45, 1.7);
+          jar.rotation.z = 0.25;
+          jar.castShadow = true;
+          objGroup.add(jar);
+        } else if (chapterId === 4) {
+          // Chapter 4: Bound Harvest Sheaves & Wooden Winnowing Fork
+          const strawMat = new THREE.MeshStandardMaterial({ color: 0xe3b952, roughness: 0.88, flatShading: true });
+          const tieMat = new THREE.MeshStandardMaterial({ color: 0x875c36, roughness: 0.9, flatShading: true });
+          [
+            [-0.45, 0, 0.1, 0.12],
+            [0.05, 0, -0.25, -0.08],
+            [0.52, 0, 0.18, 0.05]
+          ].forEach(([sx, sy, sz, tilt]) => {
+            const sheaf = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.28, 0.38, 1.15, 8), strawMat);
+            sheaf.position.set(sx, 0.55, sz);
+            sheaf.rotation.z = tilt;
+            sheaf.castShadow = true;
+            objGroup.add(sheaf);
+
+            const tie = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.29, 0.29, 0.12, 8), tieMat);
+            tie.position.set(sx, 0.55, sz);
+            tie.rotation.z = tilt;
+            objGroup.add(tie);
+          });
+        } else {
+          // Chapter 5: Simple Wooden Wayside Cross & Stone Bench
+          const timberMat = new THREE.MeshStandardMaterial({ color: 0x694736, roughness: 0.9, flatShading: true });
+          const vBeam = new THREE.Mesh(new THREE.BoxBufferGeometry(0.22, 2.9, 0.22), timberMat);
+          vBeam.position.set(0, 1.45, 0);
+          vBeam.castShadow = true;
+          const hBeam = new THREE.Mesh(new THREE.BoxBufferGeometry(1.55, 0.2, 0.2), timberMat);
+          hBeam.position.set(0, 2.25, 0);
+          hBeam.castShadow = true;
+          objGroup.add(vBeam, hBeam);
+
+          const benchMat = new THREE.MeshStandardMaterial({ color: 0x8c7f86, roughness: 0.92, flatShading: true });
+          const bench = new THREE.Mesh(new THREE.BoxBufferGeometry(1.8, 0.42, 0.65), benchMat);
+          bench.position.set(0, 0.2, 1.35);
+          bench.castShadow = true;
+          bench.receiveShadow = true;
+          objGroup.add(bench);
+        }
+
+        group.add(objGroup);
+
+        // Distant silhouette of Eden & neighbor islands in the far sky for continuity
+        const distantGroup = new THREE.Group();
+        const distEden = new THREE.Mesh(
+          new THREE.ConeBufferGeometry(9, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0x88b89b, roughness: 0.95, flatShading: true })
+        );
+        distEden.rotation.x = Math.PI;
+        distEden.position.set(
+          -Math.cos(ch.ringAngle) * 72,
+          -6,
+          -Math.sin(ch.ringAngle) * 72
+        );
+        distantGroup.add(distEden);
+        group.add(distantGroup);
+
+        return group;
+      }
+
+      // =========================================================================
+      // 7. PLAYER CHARACTER IN A TUNIC
+      // =========================================================================
+      function createPlayer() {
+        const root = new THREE.Group();
+        const model = new THREE.Group();
+        root.add(model);
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4c39f, roughness: 0.75, flatShading: true });
+        const tunicMat = new THREE.MeshStandardMaterial({ color: 0xf6ebd9, roughness: 0.82, flatShading: true });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xe39b6d, roughness: 0.8, flatShading: true });
+        const sashMat = new THREE.MeshStandardMaterial({ color: 0xd9944a, roughness: 0.75, flatShading: true });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x704736, roughness: 0.86, flatShading: true });
+        const bootMat = new THREE.MeshStandardMaterial({ color: 0x694538, roughness: 0.88, flatShading: true });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2a2120 });
+
+        const legGeo = new THREE.CylinderBufferGeometry(0.08, 0.068, 0.45, 7);
+        legGeo.translate(0, -0.22, 0);
+        const bootGeo = new THREE.BoxBufferGeometry(0.16, 0.14, 0.24);
+        bootGeo.translate(0, -0.44, 0.03);
+
+        const leftLeg = new THREE.Group();
+        leftLeg.position.set(-0.13, 0.5, 0);
+        const lLegMesh = new THREE.Mesh(legGeo, skinMat);
+        const lBoot = new THREE.Mesh(bootGeo, bootMat);
+        lLegMesh.castShadow = true;
+        lBoot.castShadow = true;
+        leftLeg.add(lLegMesh, lBoot);
+        model.add(leftLeg);
+
+        const rightLeg = new THREE.Group();
+        rightLeg.position.set(0.13, 0.5, 0);
+        const rLegMesh = new THREE.Mesh(legGeo, skinMat);
+        const rBoot = new THREE.Mesh(bootGeo, bootMat);
+        rLegMesh.castShadow = true;
+        rBoot.castShadow = true;
+        rightLeg.add(rLegMesh, rBoot);
+        model.add(rightLeg);
+
+        const skirtGeo = new THREE.CylinderBufferGeometry(0.24, 0.42, 0.54, 9);
+        const tunicSkirt = new THREE.Mesh(skirtGeo, tunicMat);
+        tunicSkirt.position.y = 0.66;
+        tunicSkirt.castShadow = true;
+        tunicSkirt.receiveShadow = true;
+        model.add(tunicSkirt);
+
+        const hemBand = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.39, 0.43, 0.09, 9), trimMat);
+        hemBand.position.y = 0.43;
+        model.add(hemBand);
+
+        const chest = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.22, 0.25, 0.42, 8), tunicMat);
+        chest.position.y = 1.08;
+        chest.castShadow = true;
+        model.add(chest);
+
+        const belt = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.255, 0.265, 0.11, 9), sashMat);
+        belt.position.y = 0.89;
+        model.add(belt);
+
+        const collar = new THREE.Mesh(new THREE.TorusBufferGeometry(0.17, 0.04, 6, 10), trimMat);
+        collar.rotation.x = Math.PI * 0.5;
+        collar.position.y = 1.28;
+        model.add(collar);
+
+        const sleeveGeo = new THREE.CylinderBufferGeometry(0.085, 0.105, 0.28, 7);
+        sleeveGeo.translate(0, -0.14, 0);
+        const forearmGeo = new THREE.CylinderBufferGeometry(0.062, 0.055, 0.26, 7);
+        forearmGeo.translate(0, -0.34, 0);
+
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.29, 1.22, 0);
+        const lSleeve = new THREE.Mesh(sleeveGeo, tunicMat);
+        const lHand = new THREE.Mesh(forearmGeo, skinMat);
+        lSleeve.castShadow = true;
+        lHand.castShadow = true;
+        leftArm.add(lSleeve, lHand);
+        model.add(leftArm);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.29, 1.22, 0);
+        const rSleeve = new THREE.Mesh(sleeveGeo, tunicMat);
+        const rHand = new THREE.Mesh(forearmGeo, skinMat);
+        rSleeve.castShadow = true;
+        rHand.castShadow = true;
+        rightArm.add(rSleeve, rHand);
+        model.add(rightArm);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.y = 1.54;
+        model.add(headGroup);
+
+        const headMesh = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.25, 1), skinMat);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        const hairCap = new THREE.Mesh(new THREE.IcosahedronBufferGeometry(0.265, 1), hairMat);
+        hairCap.position.set(0, 0.05, -0.04);
+        hairCap.scale.set(1.02, 0.96, 1.06);
+        headGroup.add(hairCap);
+
+        const eyeGeo = new THREE.SphereBufferGeometry(0.032, 6, 6);
+        const lEye = new THREE.Mesh(eyeGeo, eyeMat);
+        lEye.position.set(-0.088, -0.01, 0.22);
+        const rEye = new THREE.Mesh(eyeGeo, eyeMat);
+        rEye.position.set(0.088, -0.01, 0.22);
+        headGroup.add(lEye, rEye);
+
+        scene.add(root);
+
+        return {
+          root,
+          model,
+          leftArm,
+          rightArm,
+          leftLeg,
+          rightLeg,
+          tunicSkirt,
+          headGroup,
+          walkPhase: 0,
+          facingYaw: Math.PI
+        };
+      }
+      const player = createPlayer();
+
+      // =========================================================================
+      // 8. GAME STATE, EDEN TUTORIAL TRACKER & MODULAR loadChapter(id)
+      // =========================================================================
+      // gameState: 'title' | 'transition' | 'playing'
+      let gameState = 'title';
+      let currentObjectiveOpen = false;
+      let objectivePromptedForApproach = false;
+
+      // Tutorial state (exclusively for Chapter 0 — Eden; NEVER shown in Chapters 1-5)
+      const edenTutorial = {
+        walkedDistance: 0,
+        orbitedAmount: 0,
+        step: 0 // 0 = walk prompt, 1 = look prompt, 2 = eastern grove prompt, 3 = done
+      };
+
+      const titleScreenEl = document.getElementById('title-screen');
+      const titleAnchorEl = document.getElementById('title-anchor');
+      const startBtnEl = document.getElementById('start-btn');
+      const titleSettingsBtnEl = document.getElementById('title-settings-btn');
+
+      const settingsModalEl = document.getElementById('settings-modal');
+      const closeSettingsBtnEl = document.getElementById('close-settings-btn');
+      const muteToggleBtnEl = document.getElementById('mute-toggle-btn');
+      const volumeSliderEl = document.getElementById('volume-slider');
+      const settingsProgressLabelEl = document.getElementById('settings-progress-label');
+      const resetProgressBtnEl = document.getElementById('reset-progress-btn');
+
+      const storyModalEl = document.getElementById('story-modal');
+      const storySubtitleEl = document.getElementById('story-subtitle');
+      const storyTitleEl = document.getElementById('story-title');
+      const storyBodyEl = document.getElementById('story-body');
+      const storyScriptureEl = document.getElementById('story-scripture');
+      const closeStoryBtnEl = document.getElementById('close-story-btn');
+      const storyStayBtnEl = document.getElementById('story-stay-btn');
+      const storyAdvanceBtnEl = document.getElementById('story-advance-btn');
+
+      const hudTopEl = document.getElementById('hud-top');
+      const hudChapterPillEl = document.getElementById('hud-chapter-pill');
+      const hudSoundBtnEl = document.getElementById('hud-sound-btn');
+      const edenTutorialPillEl = document.getElementById('eden-tutorial-pill');
+      const joystickZoneEl = document.getElementById('joystick-zone');
+      const joystickBaseEl = document.getElementById('joystick-base');
+      const joystickKnobEl = document.getElementById('joystick-knob');
+      const chapterActionBarEl = document.getElementById('chapter-action-bar');
+      const inspectObjectiveBtnEl = document.getElementById('inspect-objective-btn');
+      const visitChapterBtnEl = document.getElementById('visit-chapter-btn');
+      const returnEdenBtnEl = document.getElementById('return-eden-btn');
+      const toastMsgEl = document.getElementById('toast-msg');
+
+      let toastTimer = null;
+      function showToast(msg, duration = 2600) {
+        toastMsgEl.textContent = msg;
+        toastMsgEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastMsgEl.classList.remove('show');
+        }, duration);
+      }
+
+      const camOrbit = {
+        yaw: -0.22,
+        pitch: 0.42,
+        distance: 18.5,
+        targetYaw: -0.22,
+        targetPitch: 0.42,
+        smoothLookAt: new THREE.Vector3()
+      };
+
+      function refreshUIState() {
+        startBtnEl.textContent = hasExistingSave() ? 'CONTINUE' : 'START';
+
+        muteToggleBtnEl.textContent = audioPrefs.muted ? 'MUTED' : 'ON';
+        muteToggleBtnEl.classList.toggle('muted', audioPrefs.muted);
+        volumeSliderEl.value = Math.round(audioPrefs.volume * 100);
+        hudSoundBtnEl.textContent = audioPrefs.muted ? '🔇' : '♫';
+
+        if (saveState.storyCompleted) {
+          settingsProgressLabelEl.textContent = 'Completed (All 5 Chapters)';
+        } else if (saveState.storyProgress > 0) {
+          settingsProgressLabelEl.textContent = `Chapter ${saveState.storyProgress} of 5 Unlocked`;
+        } else if (hasExistingSave()) {
+          settingsProgressLabelEl.textContent = 'Chapter 0 (Eden Prologue)';
+        } else {
+          settingsProgressLabelEl.textContent = 'New Journey';
+        }
+
+        const ch = CHAPTERS[activeChapterId];
+        hudChapterPillEl.textContent = ch.shortTitle;
+
+        // Tutorial prompts are strictly ONLY for Chapter 0 (Garden of Eden)
+        if (gameState === 'playing' && activeChapterId === 0) {
+          if (edenTutorial.step === 0) {
+            edenTutorialPillEl.textContent = 'Use the left stick to walk';
+            edenTutorialPillEl.classList.add('visible');
+          } else if (edenTutorial.step === 1) {
+            edenTutorialPillEl.textContent = 'Drag the right side to look around';
+            edenTutorialPillEl.classList.add('visible');
+          } else if (edenTutorial.step === 2) {
+            edenTutorialPillEl.textContent =
+              saveState.storyProgress === 0
+                ? 'Explore east toward the grove & Tree of Knowledge'
+                : saveState.storyCompleted
+                ? 'Tap any sky island to replay a chapter'
+                : 'Tap the unlocked island or travel button below';
+            edenTutorialPillEl.classList.add('visible');
+          } else {
+            edenTutorialPillEl.classList.remove('visible');
+          }
+        } else {
+          // NEVER show tutorial prompts in Chapters 1–5 (or on Title Screen)
+          edenTutorialPillEl.classList.remove('visible');
+        }
+
+        if (activeChapterId === 0) {
+          returnEdenBtnEl.style.display = 'none';
+          if (saveState.storyProgress >= 1 && !saveState.storyCompleted) {
+            visitChapterBtnEl.style.display = 'inline-block';
+            visitChapterBtnEl.textContent = `Travel to Chapter ${saveState.storyProgress}`;
+          } else {
+            visitChapterBtnEl.style.display = 'none';
+          }
+        } else {
+          visitChapterBtnEl.style.display = 'none';
+          returnEdenBtnEl.style.display = 'inline-block';
+        }
+      }
+
+      // Unified Modular Level Loader
+      function loadChapter(id) {
+        const clampedId = Math.max(0, Math.min(CHAPTERS.length - 1, id));
+        activeChapterId = clampedId;
+        const ch = CHAPTERS[clampedId];
+
+        // 1. Cleanly swap active 3D island environment
+        if (activeLevelGroup) {
+          disposeGroup(activeLevelGroup);
+          activeLevelGroup = null;
+        }
+        activeLevelGroup = clampedId === 0 ? buildEdenLevel() : buildChapterLevel(clampedId);
+        scene.add(activeLevelGroup);
+
+        // 2. Update sky, fog & lighting tint for the chapter
+        skyUniforms.topColor.value.setHex(ch.sky.top);
+        skyUniforms.midColor.value.setHex(ch.sky.mid);
+        skyUniforms.horizonColor.value.setHex(ch.sky.horizon);
+        skyUniforms.bottomColor.value.setHex(ch.sky.bottom);
+        scene.fog.color.setHex(ch.sky.fog);
+
+        hemiLight.color.setHex(ch.light.hemiSky);
+        hemiLight.groundColor.setHex(ch.light.hemiGround);
+        sunLight.color.setHex(ch.light.sun);
+        sunLight.intensity = ch.light.sunIntensity;
+
+        // 3. Place player cleanly on the chapter's terrain
+        const sx = ch.spawn.x;
+        const sz = ch.spawn.z;
+        const sy = ch.getHeight(sx, sz);
+        player.root.position.set(sx, sy, sz);
+        player.facingYaw = ch.spawn.yaw;
+        player.model.rotation.y = ch.spawn.yaw;
+
+        camOrbit.distance = clampedId === 0 ? 18.5 : 15.5;
+        camOrbit.yaw = clampedId === 0 ? -0.22 : 0.0;
+        camOrbit.targetYaw = camOrbit.yaw;
+        camOrbit.pitch = 0.42;
+        camOrbit.targetPitch = 0.42;
+        camOrbit.smoothLookAt.set(sx, sy + 1.55, sz);
+
+        // 4. Reset objective modal state
+        objectivePromptedForApproach = false;
+        inspectObjectiveBtnEl.style.display = 'none';
+        inspectObjectiveBtnEl.textContent = ch.objectiveActionLabel;
+
+        refreshUIState();
+      }
+
+      // Open the current chapter's story narrative modal
+      function openChapterStoryModal() {
+        if (currentObjectiveOpen) return;
+        currentObjectiveOpen = true;
+        const ch = CHAPTERS[activeChapterId];
+        storySubtitleEl.textContent = ch.story.subtitle;
+        storyTitleEl.textContent = ch.story.title;
+        storyBodyEl.textContent = ch.story.body;
+        storyScriptureEl.textContent = ch.story.scripture;
+
+        if (activeChapterId === 0) {
+          storyAdvanceBtnEl.textContent =
+            saveState.storyProgress < 1 ? 'Complete Prologue & Unlock Ch. 1' : 'Enter Chapter 1';
+        } else if (activeChapterId < 5) {
+          storyAdvanceBtnEl.textContent = saveState.storyCompleted
+            ? 'Finish Replay'
+            : `Complete & Unlock Ch. ${activeChapterId + 1}`;
+        } else {
+          storyAdvanceBtnEl.textContent = saveState.storyCompleted
+            ? 'Return to Eden'
+            : 'Complete Story';
+        }
+
+        storyModalEl.classList.add('open');
+        storyModalEl.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeChapterStoryModal() {
+        currentObjectiveOpen = false;
+        storyModalEl.classList.remove('open');
+        storyModalEl.setAttribute('aria-hidden', 'true');
+      }
+
+      function completeActiveChapterAndAdvance() {
+        const id = activeChapterId;
+        closeChapterStoryModal();
+        soundEngine.playChapterCompleteChime();
+
+        if (saveState.storyCompleted) {
+          // Replay mode: NEVER overwrite storyProgress in localStorage!
+          showToast(`${CHAPTERS[id].name} replayed • Story progress preserved`, 3000);
+          if (id !== 0) loadChapter(0);
+          return;
+        }
+
+        if (id === 0) {
+          if (saveState.storyProgress < 1) {
+            saveState.storyProgress = 1;
+            persistSaveState();
+          }
+          edenTutorial.step = 2;
+          refreshUIState();
+          showToast('Prologue complete • Chapter 1 unlocked!', 3000);
+          loadChapter(1);
+        } else if (id < 5) {
+          if (saveState.storyProgress < id + 1) {
+            saveState.storyProgress = id + 1;
+            persistSaveState();
+          }
+          refreshUIState();
+          showToast(`${CHAPTERS[id + 1].name} unlocked!`, 2800);
+          loadChapter(id + 1);
+        } else {
+          // Chapter 5 completed -> Story Mode complete!
+          saveState.storyProgress = 5;
+          saveState.storyCompleted = true;
+          persistSaveState();
+          refreshUIState();
+          showToast('Story Complete! Tap any sky island from Eden to replay', 3800);
+          loadChapter(0);
+        }
+      }
+
+      closeStoryBtnEl.addEventListener('click', closeChapterStoryModal);
+      storyStayBtnEl.addEventListener('click', closeChapterStoryModal);
+      storyAdvanceBtnEl.addEventListener('click', completeActiveChapterAndAdvance);
+      storyModalEl.addEventListener('click', (e) => {
+        if (e.target === storyModalEl) closeChapterStoryModal();
+      });
+
+      inspectObjectiveBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openChapterStoryModal();
+      });
+
+      visitChapterBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = Math.max(1, Math.min(5, saveState.storyProgress || 1));
+        soundEngine.playTravelChime();
+        loadChapter(target);
+      });
+
+      returnEdenBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        soundEngine.playTravelChime();
+        loadChapter(0);
+      });
+
+      // Boot scene with Chapter 0 (Eden) backdrop; Tree of Knowledge hidden on title screen!
+      loadChapter(0);
+
+      // =========================================================================
+      // 9. TITLE SCREEN & SMOOTH START TRANSITION
+      // =========================================================================
+      const titleCamPos = new THREE.Vector3();
+      const titleCamLook = new THREE.Vector3(0, 6.4, 0);
+      const transition = {
+        active: false,
+        progress: 0,
+        duration: 1.45,
+        startPos: new THREE.Vector3(),
+        startLook: new THREE.Vector3(),
+        currentLook: new THREE.Vector3()
+      };
+
+      function getTitleCameraPose(outPos, outLook) {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        const dist = aspect < 0.72 ? 43 : aspect < 1.0 ? 37 : 31;
+        outPos.set(-3.5, 9.2, dist);
+        outLook.set(0, 6.4, 0);
+      }
+
+      function getBehindPlayerCameraPose(outPos, outLook) {
+        outLook.set(
+          player.root.position.x,
+          player.root.position.y + 1.55,
+          player.root.position.z
+        );
+        const horizDist = Math.cos(camOrbit.pitch) * camOrbit.distance;
+        const vertDist = Math.sin(camOrbit.pitch) * camOrbit.distance;
+        outPos.set(
+          outLook.x + Math.sin(camOrbit.yaw) * horizDist,
+          outLook.y + vertDist,
+          outLook.z + Math.cos(camOrbit.yaw) * horizDist
+        );
+      }
+
+      const trunkAnchorWorld = new THREE.Vector3(0, 7.6, 0);
+      const trunkAnchorProj = new THREE.Vector3();
+      function alignTitleOverTreeTrunk() {
+        trunkAnchorProj.copy(trunkAnchorWorld).project(camera);
+        const sx = (trunkAnchorProj.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-trunkAnchorProj.y * 0.5 + 0.5) * window.innerHeight;
+        const clampedY = Math.max(window.innerHeight * 0.34, Math.min(window.innerHeight * 0.54, sy));
+        titleAnchorEl.style.left = `${sx.toFixed(1)}px`;
+        titleAnchorEl.style.top = `${clampedY.toFixed(1)}px`;
+      }
+
+      getTitleCameraPose(titleCamPos, titleCamLook);
+      camera.position.copy(titleCamPos);
+      camera.lookAt(titleCamLook);
+      alignTitleOverTreeTrunk();
+
+      function beginGameFromTitle() {
+        if (gameState !== 'title') return;
+
+        // Initialize save keys if first launch so button becomes CONTINUE on next boot
+        if (!hasExistingSave()) {
+          saveState.storyProgress = 0;
+          saveState.storyCompleted = false;
+          persistSaveState();
+        }
+
+        // Activate Chapter 0 (Eden) and REVEAL the Tree of Knowledge in the eastern grove
+        if (activeChapterId !== 0) loadChapter(0);
+        if (treeOfKnowledgeGroup) treeOfKnowledgeGroup.visible = true;
+
+        soundEngine.playStartChime();
+
+        gameState = 'transition';
+        titleScreenEl.classList.add('hidden');
+        transition.active = true;
+        transition.progress = 0;
+        transition.startPos.copy(camera.position);
+        transition.startLook.copy(titleCamLook);
+        transition.currentLook.copy(titleCamLook);
+        refreshUIState();
+      }
+
+      startBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        beginGameFromTitle();
+      });
+
+      function openSettings() {
+        refreshUIState();
+        settingsModalEl.classList.add('open');
+        settingsModalEl.setAttribute('aria-hidden', 'false');
+      }
+      function closeSettings() {
+        settingsModalEl.classList.remove('open');
+        settingsModalEl.setAttribute('aria-hidden', 'true');
+      }
+
+      titleSettingsBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettings();
+      });
+      hudSoundBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openSettings();
+      });
+      closeSettingsBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeSettings();
+      });
+      settingsModalEl.addEventListener('click', (e) => {
+        if (e.target === settingsModalEl) closeSettings();
+      });
+
+      muteToggleBtnEl.addEventListener('click', () => {
+        audioPrefs.muted = !audioPrefs.muted;
+        localStorage.setItem(LS_MUTED_KEY, String(audioPrefs.muted));
+        soundEngine.updateGain();
+        refreshUIState();
+      });
+
+      volumeSliderEl.addEventListener('input', (e) => {
+        audioPrefs.volume = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+        if (audioPrefs.volume > 0 && audioPrefs.muted) {
+          audioPrefs.muted = false;
+          localStorage.setItem(LS_MUTED_KEY, 'false');
+        }
+        localStorage.setItem(LS_VOLUME_KEY, String(audioPrefs.volume));
+        soundEngine.updateGain();
+        refreshUIState();
+      });
+
+      resetProgressBtnEl.addEventListener('click', () => {
+        localStorage.removeItem(LS_PROGRESS_KEY);
+        localStorage.removeItem(LS_COMPLETED_KEY);
+        saveState.storyProgress = 0;
+        saveState.storyCompleted = false;
+        edenTutorial.step = 0;
+        edenTutorial.walkedDistance = 0;
+        edenTutorial.orbitedAmount = 0;
+        if (activeChapterId !== 0) loadChapter(0);
+        refreshUIState();
+        showToast('Story progress reset');
+      });
+
+      // =========================================================================
+      // 10. MULTI-TOUCH JOYSTICK + RIGHT-SIDE ORBIT + SKY ISLAND HUB SELECTION
+      // =========================================================================
+      const JOY_MAX_RADIUS = 40;
+      const inputState = {
+        joyX: 0,
+        joyY: 0,
+        joyTouchId: null,
+        joyMouseActive: false,
+        orbitTouchId: null,
+        orbitMouseActive: false,
+        lastOrbitX: 0,
+        lastOrbitY: 0,
+        tapStartX: 0,
+        tapStartY: 0,
+        tapStartTime: 0,
+        tapMoved: false,
+        keys: {}
+      };
+
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function handleSkyIslandTap(clientX, clientY) {
+        if (gameState !== 'playing' || activeChapterId !== 0) return;
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const hits = raycaster.intersectObjects(skyChapterHitTargets, false);
+        if (!hits.length) return;
+
+        const tappedId = hits[0].object.userData.chapterId;
+        if (!tappedId) return;
+
+        const isUnlocked = saveState.storyCompleted || tappedId <= saveState.storyProgress;
+        if (!isUnlocked) {
+          showToast(
+            saveState.storyProgress === 0
+              ? 'Visit the Tree of Knowledge in Eden first'
+              : `Complete Chapter ${saveState.storyProgress} to unlock ${CHAPTERS[tappedId].name}`
+          );
+          return;
+        }
+
+        soundEngine.playTravelChime();
+        loadChapter(tappedId);
+      }
+
+      function updateJoystickFromClient(clientX, clientY) {
+        const rect = joystickBaseEl.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > JOY_MAX_RADIUS) {
+          dx = (dx / dist) * JOY_MAX_RADIUS;
+          dy = (dy / dist) * JOY_MAX_RADIUS;
+        }
+        joystickKnobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        inputState.joyX = dx / JOY_MAX_RADIUS;
+        inputState.joyY = dy / JOY_MAX_RADIUS;
+      }
+
+      function resetJoystick() {
+        inputState.joyTouchId = null;
+        inputState.joyMouseActive = false;
+        inputState.joyX = 0;
+        inputState.joyY = 0;
+        joystickBaseEl.classList.remove('active');
+        joystickKnobEl.style.transform = 'translate3d(0px, 0px, 0px)';
+      }
+
+      function isInsideJoystickZone(x, y) {
+        if (gameState !== 'playing') return false;
+        const rect = joystickZoneEl.getBoundingClientRect();
+        const pad = 28;
+        return (
+          x >= rect.left - pad &&
+          x <= rect.right + pad &&
+          y >= rect.top - pad &&
+          y <= rect.bottom + pad
+        );
+      }
+
+      function isInteractiveUIElement(target) {
+        return Boolean(
+          target &&
+            target.closest &&
+            target.closest('button, input, .modal-backdrop, #chapter-action-bar, #hud-top')
+        );
+      }
+
+      window.addEventListener(
+        'touchstart',
+        (e) => {
+          if (isInteractiveUIElement(e.target) || currentObjectiveOpen || settingsModalEl.classList.contains('open')) return;
+          e.preventDefault();
+          if (gameState !== 'playing') return;
+
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (isInsideJoystickZone(t.clientX, t.clientY) && inputState.joyTouchId === null) {
+              inputState.joyTouchId = t.identifier;
+              joystickBaseEl.classList.add('active');
+              updateJoystickFromClient(t.clientX, t.clientY);
+            } else if (t.clientX >= window.innerWidth * 0.32 && inputState.orbitTouchId === null) {
+              inputState.orbitTouchId = t.identifier;
+              inputState.lastOrbitX = t.clientX;
+              inputState.lastOrbitY = t.clientY;
+              inputState.tapStartX = t.clientX;
+              inputState.tapStartY = t.clientY;
+              inputState.tapStartTime = performance.now();
+              inputState.tapMoved = false;
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      window.addEventListener(
+        'touchmove',
+        (e) => {
+          if (currentObjectiveOpen || settingsModalEl.classList.contains('open')) return;
+          e.preventDefault();
+          if (gameState !== 'playing') return;
+
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === inputState.joyTouchId) {
+              updateJoystickFromClient(t.clientX, t.clientY);
+            } else if (t.identifier === inputState.orbitTouchId) {
+              const dx = t.clientX - inputState.lastOrbitX;
+              const dy = t.clientY - inputState.lastOrbitY;
+              inputState.lastOrbitX = t.clientX;
+              inputState.lastOrbitY = t.clientY;
+
+              if (Math.hypot(t.clientX - inputState.tapStartX, t.clientY - inputState.tapStartY) > 12) {
+                inputState.tapMoved = true;
+              }
+
+              camOrbit.targetYaw -= dx * 0.0068;
+              camOrbit.targetPitch = Math.max(0.14, Math.min(1.08, camOrbit.targetPitch + dy * 0.0055));
+
+              if (activeChapterId === 0) {
+                edenTutorial.orbitedAmount += Math.abs(dx) + Math.abs(dy);
+              }
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      function handleTouchEnd(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === inputState.joyTouchId) {
+            resetJoystick();
+          } else if (t.identifier === inputState.orbitTouchId) {
+            const elapsedTap = performance.now() - inputState.tapStartTime;
+            if (!inputState.tapMoved && elapsedTap < 360) {
+              handleSkyIslandTap(t.clientX, t.clientY);
+            }
+            inputState.orbitTouchId = null;
+          }
+        }
+      }
+      window.addEventListener('touchend', handleTouchEnd, { passive: false });
+      window.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
+      // Desktop fallback
+      window.addEventListener('mousedown', (e) => {
+        if (
+          gameState !== 'playing' ||
+          isInteractiveUIElement(e.target) ||
+          currentObjectiveOpen ||
+          settingsModalEl.classList.contains('open')
+        )
+          return;
+        if (isInsideJoystickZone(e.clientX, e.clientY)) {
+          inputState.joyMouseActive = true;
+          joystickBaseEl.classList.add('active');
+          updateJoystickFromClient(e.clientX, e.clientY);
+        } else {
+          inputState.orbitMouseActive = true;
+          inputState.lastOrbitX = e.clientX;
+          inputState.lastOrbitY = e.clientY;
+          inputState.tapStartX = e.clientX;
+          inputState.tapStartY = e.clientY;
+          inputState.tapStartTime = performance.now();
+          inputState.tapMoved = false;
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (gameState !== 'playing') return;
+        if (inputState.joyMouseActive) {
+          updateJoystickFromClient(e.clientX, e.clientY);
+        } else if (inputState.orbitMouseActive) {
+          const dx = e.clientX - inputState.lastOrbitX;
+          const dy = e.clientY - inputState.lastOrbitY;
+          inputState.lastOrbitX = e.clientX;
+          inputState.lastOrbitY = e.clientY;
+          if (Math.hypot(e.clientX - inputState.tapStartX, e.clientY - inputState.tapStartY) > 10) {
+            inputState.tapMoved = true;
+          }
+          camOrbit.targetYaw -= dx * 0.006;
+          camOrbit.targetPitch = Math.max(0.14, Math.min(1.08, camOrbit.targetPitch + dy * 0.005));
+          if (activeChapterId === 0) {
+            edenTutorial.orbitedAmount += Math.abs(dx) + Math.abs(dy);
+          }
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (inputState.joyMouseActive) resetJoystick();
+        if (inputState.orbitMouseActive) {
+          const elapsedTap = performance.now() - inputState.tapStartTime;
+          if (!inputState.tapMoved && elapsedTap < 360) {
+            handleSkyIslandTap(e.clientX, e.clientY);
+          }
+        }
+        inputState.orbitMouseActive = false;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        inputState.keys[e.code] = true;
+      });
+      window.addEventListener('keyup', (e) => {
+        inputState.keys[e.code] = false;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 11. GAMEPLAY, TUTORIAL, OBJECTIVE CHECK & ANIMATION LOOP
+      // =========================================================================
+      const clock = new THREE.Clock();
+      const tmpVec = new THREE.Vector3();
+      const tmpTargetPos = new THREE.Vector3();
+      const tmpTargetLook = new THREE.Vector3();
+
+      function updatePlayer(dt, elapsed) {
+        const ch = CHAPTERS[activeChapterId];
+
+        if (gameState === 'playing' && !currentObjectiveOpen) {
+          let moveX = inputState.joyX;
+          let moveY = inputState.joyY;
+
+          if (inputState.keys['KeyW'] || inputState.keys['ArrowUp']) moveY -= 1;
+          if (inputState.keys['KeyS'] || inputState.keys['ArrowDown']) moveY += 1;
+          if (inputState.keys['KeyA'] || inputState.keys['ArrowLeft']) moveX -= 1;
+          if (inputState.keys['KeyD'] || inputState.keys['ArrowRight']) moveX += 1;
+
+          const mag = Math.hypot(moveX, moveY);
+          if (mag > 1) {
+            moveX /= mag;
+            moveY /= mag;
+          }
+
+          const deadzone = 0.08;
+          const speedMag = mag > deadzone ? Math.min(1, mag) : 0;
+
+          if (speedMag > 0) {
+            const sinY = Math.sin(camOrbit.yaw);
+            const cosY = Math.cos(camOrbit.yaw);
+            const worldDirX = moveX * cosY + moveY * sinY;
+            const worldDirZ = -moveX * sinY + moveY * cosY;
+
+            const walkSpeed = (activeChapterId === 0 ? 7.4 : 6.0) * speedMag;
+            const prevX = player.root.position.x;
+            const prevZ = player.root.position.z;
+            let nextX = prevX + worldDirX * walkSpeed * dt;
+            let nextZ = prevZ + worldDirZ * walkSpeed * dt;
+
+            [nextX, nextZ] = ch.clampPlayer(nextX, nextZ);
+
+            player.root.position.x = nextX;
+            player.root.position.z = nextZ;
+
+            if (activeChapterId === 0) {
+              edenTutorial.walkedDistance += Math.hypot(nextX - prevX, nextZ - prevZ);
+            }
+
+            const targetYaw = Math.atan2(worldDirX, worldDirZ);
+            const diff = angleDiff(targetYaw, player.facingYaw);
+            player.facingYaw += diff * Math.min(1, dt * 11);
+            player.model.rotation.y = player.facingYaw;
+
+            player.walkPhase += dt * (7.5 + speedMag * 4.5);
+            const swing = Math.sin(player.walkPhase) * 0.65 * speedMag;
+            player.leftLeg.rotation.x = swing;
+            player.rightLeg.rotation.x = -swing;
+            player.leftArm.rotation.x = -swing * 0.85;
+            player.rightArm.rotation.x = swing * 0.85;
+            player.model.position.y = Math.abs(Math.sin(player.walkPhase)) * 0.09 * speedMag;
+            player.tunicSkirt.rotation.z = Math.sin(player.walkPhase) * 0.05 * speedMag;
+          } else {
+            const settle = Math.min(1, dt * 10);
+            player.leftLeg.rotation.x *= 1 - settle;
+            player.rightLeg.rotation.x *= 1 - settle;
+            player.leftArm.rotation.x *= 1 - settle;
+            player.rightArm.rotation.x *= 1 - settle;
+            player.tunicSkirt.rotation.z *= 1 - settle;
+            player.model.position.y = Math.sin(elapsed * 2.2) * 0.025;
+          }
+        } else {
+          player.model.position.y = Math.sin(elapsed * 2.2) * 0.025;
+        }
+
+        const targetGroundY = ch.getHeight(player.root.position.x, player.root.position.z);
+        player.root.position.y += (targetGroundY - player.root.position.y) * Math.min(1, dt * 16);
+
+        // Update Eden-only tutorial progression (Chapter 0 ONLY)
+        if (gameState === 'playing' && activeChapterId === 0) {
+          if (edenTutorial.step === 0 && edenTutorial.walkedDistance > 3.2) {
+            edenTutorial.step = 1;
+            refreshUIState();
+          } else if (edenTutorial.step === 1 && edenTutorial.orbitedAmount > 80) {
+            edenTutorial.step = 2;
+            refreshUIState();
+          }
+        }
+
+        // Physically grounded story objective proximity check
+        if (gameState === 'playing') {
+          const dObj = Math.hypot(
+            player.root.position.x - ch.objectivePos.x,
+            player.root.position.z - ch.objectivePos.z
+          );
+          if (dObj <= ch.objectiveTriggerDist) {
+            inspectObjectiveBtnEl.style.display = 'inline-block';
+            if (!objectivePromptedForApproach) {
+              objectivePromptedForApproach = true;
+              openChapterStoryModal();
+            }
+          } else {
+            inspectObjectiveBtnEl.style.display = 'none';
+            if (dObj > ch.objectiveTriggerDist + 1.8) {
+              objectivePromptedForApproach = false;
+            }
+          }
+        }
+      }
+
+      function updateSheep(dt, elapsed) {
+        if (!edenSheepList.length) return;
+        for (let i = 0; i < edenSheepList.length; i++) {
+          const sh = edenSheepList[i];
+          sh.timer -= dt;
+
+          if (sh.state === 'graze') {
+            sh.headPivot.rotation.x = 0.42 + Math.sin(elapsed * 4.5 + i) * 0.14;
+            sh.legs.forEach((leg) => (leg.rotation.x *= 0.85));
+            sh.bodyGroup.position.y = 0.62;
+
+            if (sh.timer <= 0) {
+              for (let tries = 0; tries < 8; tries++) {
+                const a = Math.random() * Math.PI * 2;
+                const d = 2.5 + Math.random() * 4.5;
+                const tx = sh.homeX + Math.cos(a) * d;
+                const tz = sh.homeZ + Math.sin(a) * d;
+                const r = Math.hypot(tx, tz);
+                const maxR = getEdenRadius(Math.atan2(tz, tx)) - 2.6;
+                if (
+                  r > 5.0 &&
+                  r < maxR &&
+                  getEdenNearestStreamDistance(tx, tz) > 2.4 &&
+                  Math.hypot(tx - KNOWLEDGE_GROVE_POS.x, tz - KNOWLEDGE_GROVE_POS.z) > 3.2
+                ) {
+                  sh.targetX = tx;
+                  sh.targetZ = tz;
+                  break;
+                }
+              }
+              sh.state = 'walk';
+              sh.timer = 3.0 + Math.random() * 2.5;
+            }
+          } else {
+            const dx = sh.targetX - sh.root.position.x;
+            const dz = sh.targetZ - sh.root.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist < 0.35 || sh.timer <= 0) {
+              sh.state = 'graze';
+              sh.timer = 2.5 + Math.random() * 3.5;
+            } else {
+              const speed = 1.45;
+              sh.root.position.x += (dx / dist) * speed * dt;
+              sh.root.position.z += (dz / dist) * speed * dt;
+
+              const targetYaw = Math.atan2(dx, dz);
+              sh.root.rotation.y += angleDiff(targetYaw, sh.root.rotation.y) * Math.min(1, dt * 5);
+
+              sh.walkPhase += dt * 7.5;
+              const s = Math.sin(sh.walkPhase) * 0.45;
+              sh.legs[0].rotation.x = s;
+              sh.legs[1].rotation.x = -s;
+              sh.legs[2].rotation.x = -s;
+              sh.legs[3].rotation.x = s;
+              sh.headPivot.rotation.x = 0.08 + Math.sin(sh.walkPhase * 2) * 0.05;
+              sh.bodyGroup.position.y = 0.62 + Math.abs(Math.sin(sh.walkPhase)) * 0.04;
+            }
+          }
+
+          sh.root.position.y = getEdenHeight(sh.root.position.x, sh.root.position.z);
+        }
+      }
+
+      function updateEnvironment(dt, elapsed) {
+        waterTimeUniform.value = elapsed;
+
+        for (let i = 0; i < edenWaterfallMeshes.length; i++) {
+          const wf = edenWaterfallMeshes[i];
+          const pos = wf.geometry.attributes.position;
+          const base = wf.userData.base;
+          const outDir = wf.userData.outDir;
+          for (let k = 0; k < pos.count; k++) {
+            const bx = base[k * 5];
+            const by = base[k * 5 + 1];
+            const bz = base[k * 5 + 2];
+            const v = base[k * 5 + 3];
+            const u = base[k * 5 + 4];
+            const wave = Math.sin(v * 14 - elapsed * 8.5 + u * 5) * 0.16 * v;
+            pos.setXYZ(k, bx + outDir.x * wave, by, bz + outDir.z * wave);
+          }
+          pos.needsUpdate = true;
+        }
+
+        for (let i = 0; i < edenMistDrops.length; i++) {
+          const m = edenMistDrops[i];
+          const ud = m.userData;
+          const pulse = Math.sin(elapsed * ud.speed + ud.phase);
+          m.position.y = ud.basePos.y + pulse * 0.35;
+          m.scale.setScalar(ud.baseScale * (1 + pulse * 0.14));
+        }
+
+        for (let i = 0; i < skyChapterGroups.length; i++) {
+          const ch = skyChapterGroups[i];
+          ch.position.y = ch.userData.baseY + Math.sin(elapsed * 0.65 + ch.userData.phase) * 0.65;
+        }
+
+        for (let i = 0; i < edenPetals.length; i++) {
+          const p = edenPetals[i];
+          const ud = p.userData;
+          ud.y -= ud.fallSpeed * dt;
+          ud.ang += ud.swirlSpeed * dt;
+          if (ud.y < 0.8) ud.y = 14.5 + Math.random() * 2.5;
+          const r = ud.rad + Math.sin(elapsed + ud.phase) * 0.65;
+          p.position.set(Math.cos(ud.ang) * r, ud.y, Math.sin(ud.ang) * r);
+          p.rotation.x = elapsed * 1.4 + ud.phase;
+          p.rotation.y = elapsed * 1.1 + ud.phase;
+        }
+
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          const ud = c.userData;
+          ud.orbitAngle += ud.speed * 0.015 * dt;
+          c.position.x = Math.cos(ud.orbitAngle) * ud.dist;
+          c.position.z = Math.sin(ud.orbitAngle) * ud.dist;
+          c.position.y = ud.baseY + Math.sin(elapsed * 0.4 + ud.phase) * 0.45;
+        }
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function updateCamera(dt, elapsed) {
+        if (gameState === 'title') {
+          getTitleCameraPose(titleCamPos, titleCamLook);
+          camera.position.set(
+            titleCamPos.x + Math.sin(elapsed * 0.22) * 1.2,
+            titleCamPos.y + Math.sin(elapsed * 0.31) * 0.35,
+            titleCamPos.z
+          );
+          camera.lookAt(titleCamLook);
+          alignTitleOverTreeTrunk();
+          return;
+        }
+
+        if (gameState === 'transition') {
+          transition.progress = Math.min(1, transition.progress + dt / transition.duration);
+          const k = easeInOutCubic(transition.progress);
+
+          getBehindPlayerCameraPose(tmpTargetPos, tmpTargetLook);
+          camera.position.lerpVectors(transition.startPos, tmpTargetPos, k);
+          transition.currentLook.lerpVectors(transition.startLook, tmpTargetLook, k);
+          camera.lookAt(transition.currentLook);
+
+          if (transition.progress >= 1) {
+            gameState = 'playing';
+            transition.active = false;
+            hudTopEl.classList.add('visible');
+            joystickZoneEl.classList.add('visible');
+            chapterActionBarEl.classList.add('visible');
+            refreshUIState();
+          }
+          return;
+        }
+
+        const smooth = Math.min(1, dt * 11);
+        camOrbit.yaw += (camOrbit.targetYaw - camOrbit.yaw) * smooth;
+        camOrbit.pitch += (camOrbit.targetPitch - camOrbit.pitch) * smooth;
+
+        tmpVec.set(
+          player.root.position.x,
+          player.root.position.y + 1.55,
+          player.root.position.z
+        );
+        camOrbit.smoothLookAt.lerp(tmpVec, Math.min(1, dt * 9));
+
+        const horizDist = Math.cos(camOrbit.pitch) * camOrbit.distance;
+        const vertDist = Math.sin(camOrbit.pitch) * camOrbit.distance;
+
+        camera.position.set(
+          camOrbit.smoothLookAt.x + Math.sin(camOrbit.yaw) * horizDist,
+          camOrbit.smoothLookAt.y + vertDist,
+          camOrbit.smoothLookAt.z + Math.cos(camOrbit.yaw) * horizDist
+        );
+        camera.lookAt(camOrbit.smoothLookAt);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        updatePlayer(dt, elapsed);
+        updateSheep(dt, elapsed);
+        updateEnvironment(dt, elapsed);
+        updateCamera(dt, elapsed);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
+```
+
+### Summary of Refactored Architecture & Features
+1. **Modular Level System (`CHAPTERS` & `loadChapter(id)`)**:
+   - `CHAPTERS[0..5]` defines terrain generators, collision bounds, sky/fog/lighting tints, spawn poses, and story objectives.
+   - `loadChapter(id)` cleanly disposes and swaps the active 3D island environment, lighting, sky dome palette, and HUD state.
+   - `storyProgress` (`0..5`) and `storyCompleted` (`true`/`false`) are persisted separately in `localStorage`; once `storyCompleted` is `true`, tapping any unlocked floating chapter island in Eden's sky loads and replays that chapter without overwriting `storyProgress`.
+2. **Chapter 0 — Garden of Eden**:
+   - **Bright `#38cfff` Animated Water**: Four distinct winding rivers spring directly from the roots of the central Tree of Life and cascade off the rim as four animated waterfalls aligned toward Chapters 1–4.
+   - **Title vs. Gameplay Reveal**: The Tree of Knowledge (`visible = false` on the `WALK WITH HIM` title screen) is revealed in the eastern grove with dark twisted bark, crimson-and-emerald foliage, and forbidden fruit the moment `START` / `CONTINUE` is tapped.
+   - **Eden-Only Tutorial & Catholic Genesis Prologue**: Gentle tutorial prompts (`walk` → `look` → `explore east`) appear exclusively in Chapter 0 and lead to the Tree of Knowledge prologue vignette, unlocking Chapter 1 upon completion.
+3. **Chapters 1–5 (Pure Story Levels, Zero Tutorials, Grounded Objectives)**:
+   - Each chapter island is a full playable 3D level with its own pastel palette, sculpted terrain, and physically grounded landmark (unhewn stone cairn, wooden staff & basket, stone well & clay jar, bound wheat sheaves, and wayside wooden cross)—with zero tutorial prompts and zero magic beams, glowing outlines, or floating auras.
