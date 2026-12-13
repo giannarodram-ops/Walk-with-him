@@ -6,7 +6,7 @@
     camZone: $('camera-zone'), hint: $('control-hint'), meter: $('action-meter'), fill: $('action-meter-fill')
   };
   const SAVE_KEY = 'eden_save_v1';
-  const save = (phase) => localStorage.setItem(SAVE_KEY, JSON.stringify({ phase }));
+  const save = (p) => localStorage.setItem(SAVE_KEY, JSON.stringify({ phase: p }));
   const load = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } };
 
   const W = window.World, scene = W.scene, cam = W.camera, ren = W.renderer;
@@ -20,9 +20,8 @@
   let marker = null, stargazeT = 0, serpent = null, serpHead = null, fruitMesh = null;
   let eatProg = 0, eatHeld = false, uncannyOrbs = [], stormT = 0, splashCd = 0;
   let touchHoldTimer = null, tapTime = 0, dragTarget = null;
-  const ch1Focus = new THREE.Vector3(0, 0, 2);
+  const camFocus = new THREE.Vector3(0, 2.5, 0), ch1Focus = new THREE.Vector3(0, 0, 2);
 
-  // 1. Continuous 2.2s 3D Big Bang & Music (zero black screen)
   W.buildEden();
   const edenGroup = scene.children[0];
   edenGroup.scale.setScalar(0.001);
@@ -36,6 +35,16 @@
   const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffd86b, size: 0.32, transparent: true, opacity: 1 }));
   scene.add(sparks);
   if (UI.title) UI.title.classList.remove('visible');
+
+  function spawnClay() {
+    if (clayMound) return;
+    clayMound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), M(0x9e6b4b, { roughness: 0.95 }));
+    clayMound.scale.set(1.25, 0.55, 1.15);
+    clayMound.position.set(0, W.getTerrainHeight(0, 5.2) + 0.15, 5.2);
+    scene.add(clayMound);
+    clayProg = 0;
+  }
+  spawnClay();
 
   const tryAudio = (type = 'ambient') => { if (soundOn) try { W.playAudio(type); } catch {} };
   tryAudio('ambient');
@@ -56,14 +65,6 @@
     const s = toScreen(obj);
     return s.z < 1 && Math.hypot(tx - s.x, ty - s.y) <= px;
   };
-
-  function spawnClay() {
-    clayMound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), M(0x9e6b4b, { roughness: 0.95 }));
-    clayMound.scale.set(1.25, 0.55, 1.15);
-    clayMound.position.set(0, W.getTerrainHeight(0, 5.2) + 0.15, 5.2);
-    scene.add(clayMound);
-    clayProg = 0; setMeter(0, true); setHint('✦');
-  }
 
   function spawnRib() {
     ribMesh = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 18, Math.PI * 0.9), M(0xfff1c9, { emissive: 0xffcf70, emissiveIntensity: 0.9 }));
@@ -100,15 +101,20 @@
 
   function startPhase(p) {
     phase = p; save(p);
-    [clayMound, ribMesh, marker, serpent, fruitMesh].forEach(o => o && scene.remove(o));
-    clayMound = ribMesh = marker = serpent = fruitMesh = null;
-    setMeter(0, false); setHint('');
-    if (p === 'ch1') { jesus = W.enterChapter1(); camDist = 9; camPitch = 0.28; return; }
-    if (!adam && p !== 'sculpt') { adam = W.createCharacter({ role: 'adam' }); adam.position.set(0, W.getTerrainHeight(0, 5.2), 5.2); }
+    [ribMesh, marker, serpent, fruitMesh].forEach(o => o && scene.remove(o));
+    ribMesh = marker = serpent = fruitMesh = null;
+    if (p !== 'sculpt') setMeter(0, false);
+    setHint('');
+    if (p === 'explore') { spawnClay(); setHint(''); }
+    if (p === 'ch1') {
+      if (clayMound) scene.remove(clayMound); clayMound = null;
+      jesus = W.enterChapter1(); camDist = 9; camPitch = 0.28; return;
+    }
+    if (!adam && !['explore', 'sculpt'].includes(p)) { adam = W.createCharacter({ role: 'adam' }); adam.position.set(0, W.getTerrainHeight(0, 5.2), 5.2); }
     if (!eve && ['walk_together', 'stargaze', 'knowledge'].includes(p)) {
       eve = W.createCharacter({ role: 'eve' }); eve.position.set(2.2, W.getTerrainHeight(2.2, 5.2), 5.2);
     }
-    if (p === 'sculpt') { camDist = 11; camPitch = 0.35; spawnClay(); }
+    if (p === 'sculpt') { setMeter(clayProg * 100, true); setHint('✦'); }
     if (p === 'rib') spawnRib();
     if (p === 'walk_together') { activeChar = adam; camDist = 13; spawnMarker(); }
     if (p === 'knowledge') {
@@ -118,20 +124,20 @@
     }
   }
 
-  // Title UI buttons
   if (UI.cont) {
     const sv = load();
     UI.cont.style.display = sv && sv.phase ? 'inline-block' : 'none';
     UI.cont.onclick = () => { if (UI.title) UI.title.classList.remove('visible'); tryAudio(); startPhase(load().phase); };
   }
-  if (UI.start) UI.start.onclick = () => { if (UI.title) UI.title.classList.remove('visible'); tryAudio(); startPhase('sculpt'); };
+  if (UI.start) UI.start.onclick = () => {
+    if (UI.title) UI.title.classList.remove('visible'); tryAudio();
+    startPhase('explore');
+  };
   if (UI.settings) UI.settings.onclick = () => {
-    soundOn = !soundOn;
-    if (soundOn) tryAudio('ambient');
+    soundOn = !soundOn; if (soundOn) tryAudio('ambient');
     if (/SOUND/i.test(UI.settings.textContent)) UI.settings.textContent = soundOn ? 'SOUND: ON' : 'SOUND: OFF';
   };
 
-  // Joystick input
   const moveJoy = (cx, cy) => {
     const r = UI.joyZone.getBoundingClientRect(), mx = cx - (r.left + r.width / 2), my = cy - (r.top + r.height / 2);
     const d = Math.hypot(mx, my), cap = 36, s = d > cap ? cap / d : 1;
@@ -149,9 +155,15 @@
     addEventListener('touchend', endJoy); addEventListener('touchcancel', endJoy);
   }
 
-  // Camera + Pinch-to-Zoom + Gameplay Touch Actions
   const updateRay = (x, y) => { ptr.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ptr, cam); };
+  const checkMoundHit = (x, y) => {
+    if (!clayMound) return false;
+    updateRay(x, y);
+    return ray.intersectObject(clayMound).length > 0 || nearHit(x, y, clayMound, 85);
+  };
+
   const onTouchStart = (x, y, id) => {
+    if (phase === 'explore' && checkMoundHit(x, y)) { startPhase('sculpt'); }
     if (phase === 'rib' && nearHit(x, y, ribMesh, 85)) { dragTarget = 'rib'; return; }
     if (phase === 'eat_closeup' && nearHit(x, y, fruitMesh, 95)) { dragTarget = 'fruit'; return; }
     if (phase === 'walk_together' && (nearHit(x, y, adam, 85) || nearHit(x, y, eve, 85))) {
@@ -165,15 +177,17 @@
     }
   };
   const onTouchMove = (x, y, id) => {
+    if (phase === 'explore' && checkMoundHit(x, y)) startPhase('sculpt');
     if (phase === 'sculpt' && clayMound) {
       updateRay(x, y);
-      if (ray.intersectObject(clayMound).length) {
+      if (ray.intersectObject(clayMound).length || nearHit(x, y, clayMound, 75)) {
         clayProg = Math.min(1, clayProg + 0.032);
         setMeter(clayProg * 100, true);
         clayMound.scale.setScalar(1 - clayProg * 0.35);
         if (clayProg >= 1) {
           adam = W.createCharacter({ role: 'adam' });
           adam.position.copy(clayMound.position); adam.position.y = W.getTerrainHeight(adam.position.x, adam.position.z);
+          scene.remove(clayMound); clayMound = null;
           startPhase('rib');
         }
       }
@@ -243,10 +257,7 @@
       c.rotation.y = Math.atan2(mx, mz);
       if (gh < -0.02 && splashCd <= 0) { W.spawnSplash(c.position); tryAudio('splash'); splashCd = 0.35; }
     }
-    const sw = moving ? Math.sin(t * 7) * 0.48 : 0;
-    c.parts.leftHip.rotation.x = sw; c.parts.rightHip.rotation.x = -sw;
-    c.parts.leftKnee.rotation.x = Math.max(0, -sw * 0.7); c.parts.rightKnee.rotation.x = Math.max(0, sw * 0.7);
-    if (!holdingHands) { c.parts.leftShoulder.rotation.x = -sw * 0.7; c.parts.rightShoulder.rotation.x = sw * 0.7; }
+    c.userData.animState = moving ? 'walk' : (holdingHands ? 'clasp' : 'idle');
   }
 
   let last = performance.now();
@@ -279,6 +290,14 @@
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw), rgtX = Math.cos(camYaw), rgtZ = -Math.sin(camYaw);
     const mx = rgtX * joyX - fwdX * joyY, mz = rgtZ * joyX - fwdZ * joyY;
 
+    if (phase === 'explore') {
+      camDist += (16 - camDist) * dt * 1.5;
+      camPitch += (0.28 - camPitch) * dt * 1.5;
+      camFocus.x += mx * 8 * dt; camFocus.z += mz * 8 * dt;
+      if (Math.hypot(camFocus.x, camFocus.z) > 28) camFocus.setLength(28);
+      camFocus.y = W.getTerrainHeight(camFocus.x, camFocus.z) + 1.8;
+    }
+
     if (phase === 'walk_together' || phase === 'knowledge') {
       stepChar(activeChar, mx, mz, dt, t);
       if (phase === 'walk_together' && eve && adam) {
@@ -287,8 +306,7 @@
         if (d > gap) stepChar(eve, dx / d * 0.9, dz / d * 0.9, dt, t);
         else stepChar(eve, 0, 0, dt, t);
         if (holdingHands) {
-          adam.parts.rightShoulder.rotation.set(-0.4, 0, -0.35); adam.parts.rightElbow.rotation.x = -0.6;
-          eve.parts.leftShoulder.rotation.set(-0.4, 0, 0.35); eve.parts.leftElbow.rotation.x = -0.6;
+          adam.userData.animState = 'clasp'; eve.userData.animState = 'clasp';
         }
         if (marker) {
           marker.children[1].rotation.y += dt * 2;
@@ -311,26 +329,21 @@
 
     if (phase === 'stargaze') {
       stargazeT += dt;
-      [adam, eve].forEach(c => {
-        c.parts.leftHip.rotation.x = c.parts.rightHip.rotation.x = -1.25;
-        c.parts.leftKnee.rotation.x = c.parts.rightKnee.rotation.x = 1.35;
-        c.parts.head.rotation.x = -0.45;
-      });
+      [adam, eve].forEach(c => { c.userData.animState = 'sit'; });
       if (stargazeT > 2.2) {
         adam.rotation.x = Math.max(-Math.PI / 2, adam.rotation.x - dt * 1.8);
-        adam.blink(1); adam.parts.torso.scale.z = 1 + Math.sin(t * 2) * 0.04;
+        adam.userData.animState = 'sleep';
       }
       if (stargazeT > 4.6) {
-        eve.parts.leftHip.rotation.x = eve.parts.rightHip.rotation.x = 0;
-        eve.parts.leftKnee.rotation.x = eve.parts.rightKnee.rotation.x = 0;
-        eve.parts.head.rotation.x = 0; startPhase('knowledge');
+        eve.rotation.x = 0; eve.userData.animState = 'idle';
+        startPhase('knowledge');
       }
     }
 
     if (phase === 'eat_closeup' && eatHeld) {
       eatProg = Math.min(1, eatProg + dt * 0.45);
       setMeter(eatProg * 100, true);
-      eve.setMouth(Math.abs(Math.sin(t * 14))); eve.blink(-0.45);
+      eve.userData.animState = 'chew'; eve.blink(-0.45);
       if (!uncannyOrbs.length) {
         [-0.075, 0.075].forEach(sx => {
           const orb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), M(0xffffff, { emissive: 0xffe49e, emissiveIntensity: 1.4 }));
@@ -357,17 +370,24 @@
       else { stepChar(jesus, 0, 0, dt, t); jesus.lookAt(ch1Focus.x, jesus.position.y, ch1Focus.z); }
     }
 
-    const focus = phase === 'eat_closeup' ? eve.parts.head.getWorldPosition(v3)
-      : phase === 'ch1' ? ch1Focus
-      : activeChar ? activeChar.position
-      : clayMound ? clayMound.position : new THREE.Vector3(0, 3.8, 0);
-    const fy = phase === 'eat_closeup' ? focus.y : focus.y + 1.25;
+    let targetFocus = camFocus;
+    if (phase === 'sculpt' && clayMound) targetFocus = clayMound.position;
+    else if (phase === 'eat_closeup' && eve) targetFocus = eve.parts.head.getWorldPosition(v3);
+    else if (phase === 'ch1') targetFocus = ch1Focus;
+    else if (activeChar) targetFocus = activeChar.position;
+    else if (phase === 'title') targetFocus = new THREE.Vector3(0, 3.8, 0);
+
+    const lerpK = phase === 'explore' ? 1.0 : Math.min(1, dt * 4.5);
+    camFocus.lerp(targetFocus, lerpK);
+    if (phase === 'sculpt') { camDist += (8.5 - camDist) * dt * 2; camPitch += (0.32 - camPitch) * dt * 2; }
+
+    const fy = phase === 'eat_closeup' ? camFocus.y : camFocus.y + 1.25;
     cam.position.set(
-      focus.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+      camFocus.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
       fy + Math.sin(camPitch) * camDist,
-      focus.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      camFocus.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
     );
-    cam.lookAt(focus.x, fy, focus.z);
+    cam.lookAt(camFocus.x, fy, camFocus.z);
     ren.render(scene, cam);
   }
   requestAnimationFrame(loop);
