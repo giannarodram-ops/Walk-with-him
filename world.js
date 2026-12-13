@@ -1,4 +1,3 @@
-```javascript
 window.World = (() => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
@@ -331,4 +330,3 @@ window.World = (() => {
     getTreeOfKnowledge: () => treeOfKnowledge, getJesus: () => jesus
   };
 })();
-```
