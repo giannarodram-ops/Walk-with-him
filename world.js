@@ -19,11 +19,12 @@ window.World = (() => {
     camera.aspect = nw / nh; camera.updateProjectionMatrix(); renderer.setSize(nw, nh);
   });
 
-  let mode = 'eden', treeOfKnowledge = null, jesus = null, audioCtx = null, ambientStarted = false;
+  let mode = 'eden', treeOfKnowledge = null, jesus = null, clayAura = null, audioCtx = null, ambientStarted = false;
   const rootGroup = new THREE.Group(), chars = [], leaves = [], splashes = [], clouds = [], planets = [], starMats = [];
   scene.add(rootGroup);
 
   const M = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.82, metalness: 0.04 }, opts || {}));
+  const lerp = (a, b, k) => a + (b - a) * Math.min(1, k);
 
   function getTerrainHeight(x, z) {
     const r = Math.hypot(x, z);
@@ -43,7 +44,7 @@ window.World = (() => {
     while (rootGroup.children.length) rootGroup.remove(rootGroup.children[0]);
     while (chars.length) scene.remove(chars.pop());
     leaves.length = splashes.length = clouds.length = planets.length = starMats.length = 0;
-    treeOfKnowledge = jesus = null;
+    treeOfKnowledge = jesus = clayAura = null;
   }
 
   function addLights(bgCol, fogCol, fogDens, hemiSky, hemiInt, sunCol, sunInt) {
@@ -73,13 +74,13 @@ window.World = (() => {
   function addCosmos(dist, yBase, pScale, lockedStart) {
     [0xfff8e7, 0xbfd4ff].forEach((col, g) => {
       const sv = [];
-      for (let i = 0; i < 350; i++) {
+      for (let i = 0; i < 360; i++) {
         const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), r = 80 + Math.random() * 55;
         sv.push(Math.sin(b) * Math.cos(a) * r, Math.abs(Math.cos(b)) * r * 0.75 + 4, Math.sin(b) * Math.sin(a) * r);
       }
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3));
-      const mat = new THREE.PointsMaterial({ color: col, size: g ? 0.55 : 0.8, transparent: true, opacity: 0.9, fog: false });
+      const mat = new THREE.PointsMaterial({ color: col, size: g ? 0.55 : 0.85, transparent: true, opacity: 0.9, fog: false });
       starMats.push(mat); rootGroup.add(new THREE.Points(sg, mat));
     });
     [0xe68ca6, 0xf4c96b, 0x8ec3f6, 0x6ab88a, 0xc3a6f0].forEach((pastel, i) => {
@@ -107,10 +108,9 @@ window.World = (() => {
 
   function createCharacter(opts) {
     const o = opts || {}, role = o.role || 'adam';
-    const skin = o.skinColor || (role === 'eve' ? 0xf6d5c3 : role === 'jesus' ? 0xe5b899 : 0xedc3a7);
-    const hairCol = o.hairColor || (role === 'eve' ? 0xd99b66 : role === 'jesus' ? 0x6b442a : 0x7c5035);
-    const robeCol = o.robeColor || (role === 'jesus' ? 0xfaf6ee : role === 'eve' ? 0xf3d6df : 0xd5e8dc);
-    const hasJaw = o.hasJaw !== undefined ? o.hasJaw : role === 'eve';
+    const skin = o.skinColor || (role === 'eve' ? 0xf6d5c3 : role === 'jesus' ? 0xe5b899 : role === 'companion' ? 0xf0cbb2 : 0xedc3a7);
+    const hairCol = o.hairColor || (role === 'eve' ? 0xd99b66 : role === 'jesus' ? 0x6b442a : role === 'companion' ? 0x5c4338 : 0x7c5035);
+    const robeCol = o.robeColor || (role === 'jesus' ? 0xfaf6ee : role === 'eve' ? 0xf3d6df : role === 'companion' ? 0xcfe3f5 : 0xd5e8dc);
     const g = new THREE.Group(), torso = new THREE.Group();
     torso.position.y = 0.88; g.add(torso);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.62, 7), M(robeCol));
@@ -138,14 +138,14 @@ window.World = (() => {
       lid.rotation.x = -0.9; head.add(lid); return lid;
     };
     const leftEyelid = makeEye(-1), rightEyelid = makeEye(1);
-    let jaw = null;
-    if (hasJaw) {
-      jaw = new THREE.Group(); jaw.position.set(0, -0.07, 0.08);
-      const chin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.11), M(skin));
-      chin.position.set(0, -0.02, 0.05); jaw.add(chin);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.07, 0.08);
+    const chin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.11), M(skin));
+    chin.position.set(0, -0.02, 0.05); jaw.add(chin);
+    if (role === 'eve' || o.hasJaw) {
       const lips = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.02), M(0xd97d82));
-      lips.position.set(0, 0.005, 0.105); jaw.add(lips); head.add(jaw);
+      lips.position.set(0, 0.005, 0.105); jaw.add(lips);
     }
+    head.add(jaw);
     const limb = (parent, px, py, r1, r2, len, col) => {
       const p = new THREE.Group(); p.position.set(px, py, 0); parent.add(p);
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 6), M(col));
@@ -162,7 +162,23 @@ window.World = (() => {
     const rightKnee = limb(rightHip, 0, -0.44, 0.056, 0.042, 0.44, legCol);
     g.parts = { torso, head, leftEyelid, rightEyelid, jaw, leftShoulder, leftElbow, rightShoulder, rightElbow, leftHip, leftKnee, rightHip, rightKnee };
     g.blink = (v = 1) => { leftEyelid.rotation.x = rightEyelid.rotation.x = -0.9 + v * 1.1; };
-    g.setMouth = (v = 0) => { if (jaw) jaw.rotation.x = v * 0.45; };
+    g.setMouth = (v = 0) => { jaw.rotation.x = v * 0.45; };
+    g.userData.phase = chars.length * 1.3;
+    g.animate = (state, t = 0, dt = 0.016) => {
+      const k = Math.min(1, dt * 10), freq = state === 'run' ? 11 : 6.8, amp = state === 'run' ? 0.72 : 0.46;
+      const sw = (state === 'walk' || state === 'run') ? Math.sin(t * freq) * amp : 0;
+      const sit = state === 'sit', clasp = state === 'clasp', sleep = state === 'sleep';
+      leftHip.rotation.x = lerp(leftHip.rotation.x, sit ? -1.25 : sw, k);
+      rightHip.rotation.x = lerp(rightHip.rotation.x, sit ? -1.25 : -sw, k);
+      leftKnee.rotation.x = lerp(leftKnee.rotation.x, sit ? 1.35 : Math.max(0, -sw * 0.75), k);
+      rightKnee.rotation.x = lerp(rightKnee.rotation.x, sit ? 1.35 : Math.max(0, sw * 0.75), k);
+      leftShoulder.rotation.x = lerp(leftShoulder.rotation.x, clasp ? -0.45 : -sw * 0.75, k);
+      rightShoulder.rotation.x = lerp(rightShoulder.rotation.x, clasp ? -0.45 : sw * 0.75, k);
+      leftElbow.rotation.x = lerp(leftElbow.rotation.x, clasp ? -0.65 : (state === 'walk' || state === 'run' ? -0.25 : -0.08), k);
+      rightElbow.rotation.x = lerp(rightElbow.rotation.x, clasp ? -0.65 : (state === 'walk' || state === 'run' ? -0.25 : -0.08), k);
+      if (sleep) g.blink(1);
+      if (state === 'chew') g.setMouth(Math.abs(Math.sin(t * 13)));
+    };
     chars.push(g); scene.add(g); return g;
   }
 
@@ -187,28 +203,23 @@ window.World = (() => {
   }
 
   function buildTreeOfLife() {
-    const g = new THREE.Group(), bark = M(0x4e3222, { roughness: 0.95 });
-    g.position.set(0, getTerrainHeight(0, 0) - 0.15, 0);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.2, root = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, 3.6, 6), bark);
-      root.position.set(Math.cos(a) * 1.55, 0.35, Math.sin(a) * 1.55);
-      root.rotation.set(0, -a, -1.18); root.castShadow = true; g.add(root);
+    const g = new THREE.Group(), bark = M(0x523424, { roughness: 0.94 });
+    g.position.set(0, getTerrainHeight(0, 0) - 0.2, 0);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 13, 10), bark);
+    trunk.position.y = 6.3; trunk.castShadow = true; trunk.receiveShadow = true; g.add(trunk);
+    for (let i = 0; i < 6; i++) {
+      const piv = new THREE.Group(); piv.rotation.y = (i / 6) * Math.PI * 2 + 0.25;
+      const root = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 4.4, 7), bark);
+      root.position.set(1.9, 0.7, 0); root.rotation.z = -1.16; root.castShadow = true;
+      piv.add(root); g.add(piv);
     }
-    for (let i = 0; i < 4; i++) {
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.05 - i * 0.15, 1.25 - i * 0.16, 2.6, 7), bark);
-      seg.position.set(Math.sin(i * 1.3) * 0.35, 1.2 + i * 2.1, Math.cos(i * 1.1) * 0.3);
-      seg.rotation.set(Math.cos(i) * 0.14, i * 0.55, Math.sin(i) * 0.16); seg.castShadow = true; g.add(seg);
-    }
-    const puffCols = [0xf4c96b, 0xf0a67e, 0xe68ca6];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.3, bough = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 4.8, 6), bark);
-      bough.position.set(Math.cos(a) * 1.9, 9.1, Math.sin(a) * 1.9);
-      bough.rotation.set(0, -a, -0.78); bough.castShadow = true; g.add(bough);
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = i * 2.399, r = i < 4 ? i * 0.9 : 2.6 + (i % 4) * 1.15, y = i < 4 ? 13.4 - i * 0.3 : 9.6 + (i % 3) * 1.35;
-      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9 + (i % 3) * 0.45, 1), M(puffCols[i % 3], { emissive: puffCols[i % 3], emissiveIntensity: 0.08 }));
-      puff.position.set(Math.cos(a) * r, y, Math.sin(a) * r); puff.scale.y = 0.72; puff.castShadow = true; g.add(puff);
+    const cols = [0xf4c96b, 0xf0a67e, 0xe68ca6];
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.399, r = i < 3 ? i * 1.1 : 2.6 + (i % 4) * 1.35, y = i < 3 ? 15.3 - i * 0.4 : 11.4 + (i % 3) * 1.4;
+      const rad = 2.8 + ((i * 7) % 17) * 0.1;
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), M(cols[i % 3], { emissive: cols[i % 3], emissiveIntensity: 0.06 }));
+      puff.position.set(Math.cos(a) * r, y, Math.sin(a) * r); puff.scale.set(1.12, 0.72, 1.08);
+      puff.castShadow = true; g.add(puff);
     }
     rootGroup.add(g);
   }
@@ -236,6 +247,12 @@ window.World = (() => {
       }
     });
     buildTreeOfLife();
+    clayAura = new THREE.Mesh(
+      new THREE.RingGeometry(1.05, 1.85, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffbe4f, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+    );
+    clayAura.rotation.x = -Math.PI / 2; clayAura.visible = false; rootGroup.add(clayAura);
+
     treeOfKnowledge = makeTree(17, 6.5, 2, 1.5);
     treeOfKnowledge.children.forEach((c, i) => { if (i > 0) c.material = M(0x3b5e4c); });
     for (let i = 0; i < 6; i++) {
@@ -245,11 +262,11 @@ window.World = (() => {
     }
     treeOfKnowledge.visible = false;
     for (let i = 0; i < 28; i++) {
-      const a = i * 2.399, r = 7.5 + ((i * 0.85) % 21.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const a = i * 2.399, r = 8.5 + ((i * 0.85) % 20.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (getTerrainHeight(x, z) > 0.12) makeTree(x, z, i, 0.78 + (i % 3) * 0.22);
     }
     for (let i = 0; i < 36; i++) {
-      const a = i * 1.73, r = 5 + ((i * 1.9) % 24), x = Math.cos(a) * r, z = Math.sin(a) * r, ty = getTerrainHeight(x, z);
+      const a = i * 1.73, r = 5.5 + ((i * 1.9) % 23.5), x = Math.cos(a) * r, z = Math.sin(a) * r, ty = getTerrainHeight(x, z);
       if (ty > 0.08) {
         const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + (i % 3) * 0.15, 0), M(i % 2 ? 0x4f9c71 : 0x6ab88a));
         bush.position.set(x, ty + 0.22, z); bush.scale.y = 0.65; rootGroup.add(bush);
@@ -265,14 +282,14 @@ window.World = (() => {
 
   function buildSkyMap() {
     mode = 'skymap'; clearWorld();
-    addLights(0x120e29, 0x1e1842, 0.008, 0xb8c4ff, 0.6, 0xfff0dd, 0.9);
+    addLights(0x120e29, 0x1e1842, 0.008, 0xb8c4ff, 0.55, 0xfff0dd, 0.8);
     addCosmos(12, 0, 1.0, true);
     camera.position.set(0, 2, 16);
   }
 
   function enterChapter1() {
     mode = 'ch1'; clearWorld();
-    addLights(0x8ecdf8, 0xbbe2fb, 0.011, 0x8ecdf8, 0.65, 0xfff5dc, 1.05);
+    addLights(0x8ecdf8, 0xbbe2fb, 0.011, 0x8ecdf8, 0.55, 0xfff5dc, 0.85);
     buildTerrain(40, 0x6ab88a);
     for (let i = 0; i < 12; i++) {
       const cl = new THREE.Group();
@@ -307,33 +324,54 @@ window.World = (() => {
     const now = audioCtx.currentTime;
     if (type === 'ambient' && !ambientStarted) {
       ambientStarted = true;
-      const notes = [261.63, 329.63, 392.0, 523.25];
+      const chord = [261.63, 329.63, 392.0, 493.88, 587.33];
       [130.81, 196.0].forEach((f, idx) => {
         const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
-        o.type = 'sine'; o.frequency.value = f; gn.gain.value = idx ? 0.018 : 0.025;
-        o.connect(gn).connect(audioCtx.destination); o.start();
+        o.type = 'sine'; o.frequency.value = f;
+        gn.gain.setValueAtTime(0.0001, now);
+        gn.gain.linearRampToValueAtTime(idx ? 0.012 : 0.016, now + 1.5);
+        o.connect(gn).connect(audioCtx.destination); o.start(now);
       });
       setInterval(() => {
-        const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
-        o.type = 'triangle'; o.frequency.value = notes[Math.floor(Math.random() * notes.length)];
-        gn.gain.setValueAtTime(0.001, audioCtx.currentTime);
-        gn.gain.exponentialRampToValueAtTime(0.025, audioCtx.currentTime + 0.4);
-        gn.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 3.2);
-        o.connect(gn).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 3.3);
-      }, 3600);
+        const t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = chord[Math.floor(Math.random() * chord.length)];
+        gn.gain.setValueAtTime(0.0001, t0);
+        gn.gain.linearRampToValueAtTime(0.025, t0 + 1.5);
+        gn.gain.linearRampToValueAtTime(0.0001, t0 + 4.0);
+        o.connect(gn).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 4.1);
+      }, 2800);
     } else if (type === 'splash') {
-      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.18), audioCtx.sampleRate), data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.2), audioCtx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = audioCtx.createBufferSource(), flt = audioCtx.createBiquadFilter(), gn = audioCtx.createGain();
-      src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = 900;
-      gn.gain.setValueAtTime(0.04, now); gn.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      src.buffer = buf; flt.type = 'bandpass'; flt.frequency.value = 680; flt.Q.value = 2.5;
+      gn.gain.setValueAtTime(0.001, now); gn.gain.linearRampToValueAtTime(0.03, now + 0.02);
+      gn.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
       src.connect(flt).connect(gn).connect(audioCtx.destination); src.start(now);
+      const drop = audioCtx.createOscillator(), dg = audioCtx.createGain();
+      drop.type = 'sine'; drop.frequency.setValueAtTime(480, now); drop.frequency.exponentialRampToValueAtTime(760, now + 0.12);
+      dg.gain.setValueAtTime(0.015, now); dg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      drop.connect(dg).connect(audioCtx.destination); drop.start(now); drop.stop(now + 0.15);
     }
   }
 
   function update(dt) {
     const step = dt || 0.016, t = performance.now() * 0.001;
     starMats.forEach((m, i) => { m.opacity = 0.65 + 0.35 * Math.sin(t * (2.2 + i) + i * 1.7); });
+    chars.forEach((c) => {
+      const ph = c.userData.phase || 0;
+      c.parts.torso.scale.y = 1 + Math.sin(t * 2.1 + ph) * 0.016;
+      c.parts.torso.scale.x = 1 - Math.sin(t * 2.1 + ph) * 0.01;
+      if (c.userData.animState) c.animate(c.userData.animState, t, step);
+    });
+    if (clayAura) {
+      const mound = scene.children.find(o => o.isMesh && o.geometry && o.geometry.type === 'DodecahedronGeometry');
+      clayAura.visible = Boolean(mound);
+      if (mound) {
+        clayAura.position.set(mound.position.x, getTerrainHeight(mound.position.x, mound.position.z) + 0.06, mound.position.z);
+        clayAura.material.opacity = 0.5 + 0.25 * Math.sin(t * 2.8);
+      }
+    }
     leaves.forEach((l) => {
       l.position.y -= l.userData.vy * step; l.rotation.z += step; l.position.x += Math.sin(l.position.y) * step * 0.4;
       if (l.position.y < 0.2) l.position.y = 10 + Math.random() * 4;
