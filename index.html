@@ -16,7 +16,7 @@
         bar.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;background:rgba(180,30,45,0.92);color:#fff;padding:10px 14px;border-radius:10px;font:12px monospace;z-index:99999;';
         document.body.appendChild(bar);
       }
-bar.textContent = (url ? url.split('/').pop() + ' - ' : '') + 'Error: ' + msg + ' (Line ' + line + ':' + col + ')';
+bar.textContent += (url ? url.split('/').pop() + ' - ' : '') + 'Error: ' + msg + ' (Line ' + line + ':' + col + ')';
     };
   </script>
   <style>
@@ -81,7 +81,7 @@ bar.textContent = (url ? url.split('/').pop() + ' - ' : '') + 'Error: ' + msg + 
     <button id="btn-continue" class="menu-btn" style="display:none;">CONTINUE</button>
     <button id="btn-settings" class="menu-btn">SOUND: ON</button>
   </div>
-  <script src="world.js?v=35"></script>
-  <script src="game.js?v=35"></script>
+  <script src="world.js?v=36"></script>
+  <script src="game.js?v=36"></script>
 </body>
 </html>
