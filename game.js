@@ -10,42 +10,42 @@
   const load = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } };
 
   const W = window.World, scene = W.scene, cam = W.camera, ren = W.renderer;
-  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7 }, o));
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.72 }, o));
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), v3 = new THREE.Vector3();
 
-  let phase = 'bigbang', bigBangT = 0, camYaw = 0, camPitch = 0.35, camDist = 13;
+  let phase = 'bigbang', bigBangT = 0, camYaw = 0, camPitch = 0.22, camDist = 20, soundOn = true;
   let joyX = 0, joyY = 0, joyId = null, camTouches = new Map(), pinchDist = 0;
   let adam = null, eve = null, jesus = null, activeChar = null, holdingHands = false;
   let clayMound = null, clayProg = 0, ribMesh = null, ribDragged = false, ribMorph = 0;
   let marker = null, stargazeT = 0, serpent = null, serpHead = null, fruitMesh = null;
   let eatProg = 0, eatHeld = false, uncannyOrbs = [], stormT = 0, splashCd = 0;
-  let touchHoldTimer = null, tapTime = 0, downPos = null, dragTarget = null;
-  let ch1Focus = new THREE.Vector3(0, 0, 2);
+  let touchHoldTimer = null, tapTime = 0, dragTarget = null;
+  const ch1Focus = new THREE.Vector3(0, 0, 2);
 
-  // 1. Continuous Big Bang at 0.0s (no black screen)
+  // 1. Continuous 2.2s 3D Big Bang & Music (zero black screen)
   W.buildEden();
   const edenGroup = scene.children[0];
   edenGroup.scale.setScalar(0.001);
-  const savedBg = scene.background.clone();
-  scene.background = new THREE.Color(0x060818);
-  const sparkN = 180, sparkPos = new Float32Array(sparkN * 3), sparkVel = [];
+  const sparkN = 200, sparkPos = new Float32Array(sparkN * 3), sparkVel = [];
   for (let i = 0; i < sparkN; i++) {
-    const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = 2 + Math.random() * 6;
+    const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = 2.5 + Math.random() * 6.5;
     sparkVel.push(Math.sin(b) * Math.cos(a) * sp, Math.cos(b) * sp, Math.sin(b) * Math.sin(a) * sp);
   }
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
-  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffd86b, size: 0.28, transparent: true, opacity: 1 }));
+  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffd86b, size: 0.32, transparent: true, opacity: 1 }));
   scene.add(sparks);
-  if (UI.title) UI.title.style.display = 'none';
-  if (UI.meter) UI.meter.style.display = 'none';
-  const tryAudio = () => { try { W.playAudio('ambient'); } catch {} };
-  tryAudio(); addEventListener('pointerdown', tryAudio, { once: true });
+  if (UI.title) UI.title.classList.remove('visible');
+
+  const tryAudio = (type = 'ambient') => { if (soundOn) try { W.playAudio(type); } catch {} };
+  tryAudio('ambient');
+  addEventListener('pointerdown', () => tryAudio('ambient'), { once: true });
 
   const setMeter = (pct, show = true) => {
-    if (UI.meter) UI.meter.style.display = show ? 'block' : 'none';
+    if (UI.meter) { UI.meter.style.display = show ? 'block' : 'none'; UI.meter.classList.toggle('visible', show); }
     if (UI.fill) UI.fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
   };
+  setMeter(0, false);
   const setHint = (txt) => { if (UI.hint) UI.hint.textContent = txt || ''; };
   const toScreen = (obj) => {
     obj.getWorldPosition(v3).project(cam);
@@ -57,10 +57,10 @@
     return s.z < 1 && Math.hypot(tx - s.x, ty - s.y) <= px;
   };
 
-  function spawnClayAndRib() {
+  function spawnClay() {
     clayMound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), M(0x9e6b4b, { roughness: 0.95 }));
     clayMound.scale.set(1.25, 0.55, 1.15);
-    clayMound.position.set(0, W.getTerrainHeight(0, 4.5) + 0.15, 4.5);
+    clayMound.position.set(0, W.getTerrainHeight(0, 5.2) + 0.15, 5.2);
     scene.add(clayMound);
     clayProg = 0; setMeter(0, true); setHint('✦');
   }
@@ -74,9 +74,9 @@
 
   function spawnMarker() {
     marker = new THREE.Group();
-    const mx = -11, mz = -9, mh = W.getTerrainHeight(mx, mz);
-    marker.position.set(mx, mh + 0.06, mz);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 24), new THREE.MeshBasicMaterial({ color: 0x7efce0, transparent: true, opacity: 0.55, side: 2 }));
+    const mx = -11, mz = -9;
+    marker.position.set(mx, W.getTerrainHeight(mx, mz) + 0.06, mz);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 24), new THREE.MeshBasicMaterial({ color: 0x7efce0, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
     const plumb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), M(0x7efce0, { emissive: 0x39e5b6, emissiveIntensity: 0.7, transparent: true, opacity: 0.75 }));
     plumb.position.y = 2.0; plumb.scale.set(0.7, 1.4, 0.7);
@@ -85,8 +85,8 @@
 
   function spawnSerpent() {
     serpent = new THREE.Group();
-    const tolK = W.getTreeOfKnowledge();
-    serpent.position.set(tolK.position.x - 0.6, tolK.position.y + 2.1, tolK.position.z + 0.4);
+    const tk = W.getTreeOfKnowledge();
+    serpent.position.set(tk.position.x - 0.6, tk.position.y + 2.1, tk.position.z + 0.4);
     for (let i = 0; i < 7; i++) {
       const seg = new THREE.Mesh(new THREE.SphereGeometry(0.18 - i * 0.015, 8, 8), M(i % 2 ? 0x3eb489 : 0xc7a948));
       seg.position.set(Math.sin(i * 0.7) * 0.35, -i * 0.22, Math.cos(i * 0.7) * 0.35);
@@ -104,13 +104,13 @@
     clayMound = ribMesh = marker = serpent = fruitMesh = null;
     setMeter(0, false); setHint('');
     if (p === 'ch1') { jesus = W.enterChapter1(); camDist = 9; camPitch = 0.28; return; }
-    if (!adam && p !== 'sculpt') { adam = W.createCharacter({ role: 'adam' }); adam.position.set(0, W.getTerrainHeight(0, 4.5), 4.5); }
+    if (!adam && p !== 'sculpt') { adam = W.createCharacter({ role: 'adam' }); adam.position.set(0, W.getTerrainHeight(0, 5.2), 5.2); }
     if (!eve && ['walk_together', 'stargaze', 'knowledge'].includes(p)) {
-      eve = W.createCharacter({ role: 'eve' }); eve.position.set(2.2, W.getTerrainHeight(2.2, 4.5), 4.5);
+      eve = W.createCharacter({ role: 'eve' }); eve.position.set(2.2, W.getTerrainHeight(2.2, 5.2), 5.2);
     }
-    if (p === 'sculpt') spawnClayAndRib();
+    if (p === 'sculpt') { camDist = 11; camPitch = 0.35; spawnClay(); }
     if (p === 'rib') spawnRib();
-    if (p === 'walk_together') { activeChar = adam; spawnMarker(); }
+    if (p === 'walk_together') { activeChar = adam; camDist = 13; spawnMarker(); }
     if (p === 'knowledge') {
       activeChar = eve;
       const tk = W.getTreeOfKnowledge(); if (tk) tk.visible = true;
@@ -122,10 +122,14 @@
   if (UI.cont) {
     const sv = load();
     UI.cont.style.display = sv && sv.phase ? 'inline-block' : 'none';
-    UI.cont.onclick = () => { UI.title.style.display = 'none'; tryAudio(); startPhase(load().phase); };
+    UI.cont.onclick = () => { if (UI.title) UI.title.classList.remove('visible'); tryAudio(); startPhase(load().phase); };
   }
-  if (UI.start) UI.start.onclick = () => { UI.title.style.display = 'none'; tryAudio(); startPhase('sculpt'); };
-  if (UI.settings) UI.settings.onclick = () => { camDist = camDist > 14 ? 11 : 18; };
+  if (UI.start) UI.start.onclick = () => { if (UI.title) UI.title.classList.remove('visible'); tryAudio(); startPhase('sculpt'); };
+  if (UI.settings) UI.settings.onclick = () => {
+    soundOn = !soundOn;
+    if (soundOn) tryAudio('ambient');
+    if (/SOUND/i.test(UI.settings.textContent)) UI.settings.textContent = soundOn ? 'SOUND: ON' : 'SOUND: OFF';
+  };
 
   // Joystick input
   const moveJoy = (cx, cy) => {
@@ -148,13 +152,10 @@
   // Camera + Pinch-to-Zoom + Gameplay Touch Actions
   const updateRay = (x, y) => { ptr.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ptr, cam); };
   const onTouchStart = (x, y, id) => {
-    downPos = { x, y };
     if (phase === 'rib' && nearHit(x, y, ribMesh, 85)) { dragTarget = 'rib'; return; }
     if (phase === 'eat_closeup' && nearHit(x, y, fruitMesh, 95)) { dragTarget = 'fruit'; return; }
     if (phase === 'walk_together' && (nearHit(x, y, adam, 85) || nearHit(x, y, eve, 85))) {
-      touchHoldTimer = setTimeout(() => {
-        holdingHands = true; touchHoldTimer = null;
-      }, 280);
+      touchHoldTimer = setTimeout(() => { holdingHands = true; touchHoldTimer = null; }, 280);
       return;
     }
     camTouches.set(id, { x, y });
@@ -234,13 +235,13 @@
     c.userData.vy = (c.userData.vy || 0) - 12 * dt;
     c.position.y += c.userData.vy * dt;
     if (c.position.y <= gh) {
-      if (c.userData.vy < -2 && gh < -0.02) { W.spawnSplash(c.position); W.playAudio('splash'); }
+      if (c.userData.vy < -2 && gh < -0.02) { W.spawnSplash(c.position); tryAudio('splash'); }
       c.position.y = gh; c.userData.vy = 0;
     }
     const moving = Math.hypot(mx, mz) > 0.08;
     if (moving) {
       c.rotation.y = Math.atan2(mx, mz);
-      if (gh < -0.02 && splashCd <= 0) { W.spawnSplash(c.position); W.playAudio('splash'); splashCd = 0.35; }
+      if (gh < -0.02 && splashCd <= 0) { W.spawnSplash(c.position); tryAudio('splash'); splashCd = 0.35; }
     }
     const sw = moving ? Math.sin(t * 7) * 0.48 : 0;
     c.parts.leftHip.rotation.x = sw; c.parts.rightHip.rotation.x = -sw;
@@ -256,13 +257,15 @@
 
     if (phase === 'bigbang') {
       bigBangT += dt;
-      const k = Math.min(1, bigBangT / 3.2), ease = 1 - Math.pow(1 - k, 3);
+      const k = Math.min(1, bigBangT / 2.2), ease = 1 - Math.pow(1 - k, 3);
       edenGroup.scale.setScalar(0.001 + 0.999 * ease);
       const p = sparkGeo.attributes.position;
-      for (let i = 0; i < sparkN; i++) p.setXYZ(i, sparkVel[i * 3] * bigBangT, sparkVel[i * 3 + 1] * bigBangT, sparkVel[i * 3 + 2] * bigBangT);
+      for (let i = 0; i < sparkN; i++) p.setXYZ(i, sparkVel[i * 3] * bigBangT, sparkVel[i * 3 + 1] * bigBangT + 2, sparkVel[i * 3 + 2] * bigBangT);
       p.needsUpdate = true; sparks.material.opacity = Math.max(0, 1 - k);
-      if (k > 0.35) scene.background.lerp(savedBg, dt * 1.6);
-      if (k >= 1) { scene.remove(sparks); scene.background.copy(savedBg); phase = 'title'; if (UI.title) UI.title.style.display = 'flex'; }
+      if (k >= 1) {
+        scene.remove(sparks); phase = 'title';
+        if (UI.title) UI.title.classList.add('visible');
+      }
     }
 
     if (phase === 'rib' && ribDragged && ribMesh) {
@@ -324,21 +327,18 @@
       }
     }
 
-    if (phase === 'eat_closeup') {
-      if (eatHeld) {
-        eatProg = Math.min(1, eatProg + dt * 0.45);
-        setMeter(eatProg * 100, true);
-        eve.setMouth(Math.abs(Math.sin(t * 14)));
-        eve.blink(-0.45);
-        if (!uncannyOrbs.length) {
-          [-0.075, 0.075].forEach(sx => {
-            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), M(0xffffff, { emissive: 0xffe49e, emissiveIntensity: 1.4 }));
-            orb.position.set(sx, 0.02, 0.18); eve.parts.head.add(orb); uncannyOrbs.push(orb);
-          });
-        }
-        uncannyOrbs.forEach(o => o.scale.setScalar(1 + eatProg * 0.7));
-        if (eatProg >= 1) { phase = 'storm'; stormT = 0; setMeter(0, false); }
+    if (phase === 'eat_closeup' && eatHeld) {
+      eatProg = Math.min(1, eatProg + dt * 0.45);
+      setMeter(eatProg * 100, true);
+      eve.setMouth(Math.abs(Math.sin(t * 14))); eve.blink(-0.45);
+      if (!uncannyOrbs.length) {
+        [-0.075, 0.075].forEach(sx => {
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), M(0xffffff, { emissive: 0xffe49e, emissiveIntensity: 1.4 }));
+          orb.position.set(sx, 0.02, 0.18); eve.parts.head.add(orb); uncannyOrbs.push(orb);
+        });
       }
+      uncannyOrbs.forEach(o => o.scale.setScalar(1 + eatProg * 0.7));
+      if (eatProg >= 1) { phase = 'storm'; stormT = 0; setMeter(0, false); }
     }
 
     if (phase === 'storm') {
@@ -358,7 +358,9 @@
     }
 
     const focus = phase === 'eat_closeup' ? eve.parts.head.getWorldPosition(v3)
-      : phase === 'ch1' ? ch1Focus : (activeChar ? activeChar.position : new THREE.Vector3(0, 1.5, 0));
+      : phase === 'ch1' ? ch1Focus
+      : activeChar ? activeChar.position
+      : clayMound ? clayMound.position : new THREE.Vector3(0, 3.8, 0);
     const fy = phase === 'eat_closeup' ? focus.y : focus.y + 1.25;
     cam.position.set(
       focus.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
